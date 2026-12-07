@@ -101,11 +101,15 @@ async function loadSchemas(d) {
 .top.oracle { border-top-color: #d64541; }
 .top.local-postgres { border-top-color: #16a34a; background: #f0fdf4; }
 .top.local-oracle { border-top-color: #f97316; background: #fff7ed; }
+.top.dev-oracle { border-top-color: #dc2626; background: #fef2f2; }
+.top.dev-postgres { border-top-color: #2563eb; background: #eff6ff; }
 .top { cursor: pointer; }
 .top.empty { opacity: .6; }
 .top.chosen { background: #d1e9ff; border-color: #2e75d6; opacity: 1; }
 .top.local-postgres.chosen { background: #bbf7d0; border-color: #16a34a; }
 .top.local-oracle.chosen { background: #fed7aa; border-color: #f97316; }
+.top.dev-oracle.chosen { background: #fecaca; border-color: #dc2626; }
+.top.dev-postgres.chosen { background: #bfdbfe; border-color: #2563eb; }
 .top span, .node span, .node a { font-size: 12px; color: #667085; }
 .tree { list-style: none; margin: 0; padding: 0 0 0 14px; }
 .tree li { position: relative; padding: 10px 0 0 22px; }
