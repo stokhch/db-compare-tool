@@ -8,13 +8,16 @@
         <DxTextBox v-model:value="filter" mode="search" placeholder="Фильтр по имени" value-change-event="input" style="margin:6px 0" />
         <DxSelectBox v-model:value="typeFilter" :items="typeItems" value-expr="v" display-expr="t" />
         <div class="olist">
-          <template v-for="g in groups" :key="g.type">
-            <div class="ghead" @click="collapsed[g.type] = !collapsed[g.type]">{{ collapsed[g.type] ? '▸' : '▾' }} {{ TYPES[g.type] || g.type }} <span class="hint">{{ g.items.length }}</span></div>
-            <template v-if="!collapsed[g.type]">
-              <template v-for="pg in g.prefixes" :key="pg.prefix">
-                <div v-if="g.prefixes.length > 1" class="phead" @click="toggle(g.type, pg.prefix)">{{ isOpen(g.type, pg.prefix) ? '▾' : '▸' }} {{ pg.prefix }} <span class="hint">{{ pg.items.length }}</span></div>
-                <template v-if="g.prefixes.length === 1 || isOpen(g.type, pg.prefix)">
-                  <div v-for="o in pg.items.slice(0, 500)" :key="o.type + o.name" class="oitem" :class="{ sel: cur && cur.type === o.type && cur.name === o.name }" @click="open(o)">{{ ICONS[o.type] || '•' }} {{ o.name }}</div>
+          <template v-for="l in letters" :key="l.letter">
+            <div class="ghead" @click="toggle(l.letter)">{{ isOpen(l.letter) ? '▾' : '▸' }} {{ l.letter }} <span class="hint">{{ l.count }}</span></div>
+            <template v-if="isOpen(l.letter)">
+              <template v-for="g in l.types" :key="g.type">
+                <div class="thead">{{ TYPES[g.type] || g.type }} <span class="hint">{{ g.count }}</span></div>
+                <template v-for="pg in g.prefixes" :key="pg.prefix">
+                  <div v-if="pg.prefix" class="phead" @click="toggle(`${g.type}:${pg.prefix}`)">{{ isOpen(`${g.type}:${pg.prefix}`) ? '▾' : '▸' }} {{ pg.prefix }} <span class="hint">{{ pg.items.length }}</span></div>
+                  <template v-if="!pg.prefix || isOpen(`${g.type}:${pg.prefix}`)">
+                    <div v-for="o in pg.items.slice(0, 500)" :key="o.type + o.name" class="oitem" :class="{ sel: cur && cur.type === o.type && cur.name === o.name }" :title="o.name" @click="open(o)">{{ ICONS[o.type] || '•' }} {{ o.name }}</div>
+                  </template>
                 </template>
               </template>
             </template>
@@ -109,7 +112,7 @@
 </template>
 
 <script setup>
-import { typeRank, byPrefix } from '../tree';
+import { typeRank, byPrefix, byName } from '../tree';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { DxButton } from 'devextreme-vue/button';
@@ -131,27 +134,42 @@ const typeItems = [{ v: null, t: 'Все типы' }, ...Object.entries(TYPES).m
 const router = useRouter(), route = useRoute();
 const lp = lastPick();
 const db = ref({ connId: route.query.conn || null, schema: route.query.schema || '', ...(route.query.conn ? {} : lp.src) });
-const objects = ref([]), filter = ref(''), typeFilter = ref(null), collapsed = reactive({}), loadingList = ref(false);
+const objects = ref([]), filter = ref(''), typeFilter = ref(null), loadingList = ref(false);
 const cur = ref(null), det = ref(null), loading = ref(false), tab = ref('data');
 const where = ref(''), editable = ref(false), gridKey = ref(0), grid = ref(null);
 const isOra = computed(() => connType(db.value.connId) === 'oracle');
 const qualified = computed(() => (cur.value ? `${isOra.value ? db.value.schema.toUpperCase() : `"${db.value.schema}"`}.${isOra.value ? `"${cur.value.name}"` : `"${cur.value.name}"`}` : ''));
 
+// Дерево: буква → тип → объекты; большие списки внутри буквы делятся по префиксам
+const SPLIT = 15;
 const opened = reactive({});
-const toggle = (type, prefix) => { opened[`${type}:${prefix}`] = !opened[`${type}:${prefix}`]; };
-// при поиске по имени группы раскрыты
-const isOpen = (type, prefix) => !!filter.value || !!opened[`${type}:${prefix}`] || (cur.value && cur.value.type === type && cur.value.name.toLowerCase().startsWith(prefix));
-const groups = computed(() => {
+const searching = () => !!filter.value;
+// при поиске всё найденное раскрыто, пока пользователь сам не свернёт
+const isOpen = key => opened[key] ?? searching();
+const toggle = key => { opened[key] = !isOpen(key); };
+watch(filter, () => { for (const k of Object.keys(opened)) delete opened[k]; });
+const letterOf = name => (name[0] || '?').toUpperCase();
+const letters = computed(() => {
   const f = filter.value.toLowerCase();
   const by = new Map();
   for (const o of objects.value) {
     if (typeFilter.value && o.type !== typeFilter.value) continue;
     if (f && !o.name.toLowerCase().includes(f)) continue;
-    if (!by.has(o.type)) by.set(o.type, []);
-    by.get(o.type).push(o);
+    const l = letterOf(o.name);
+    if (!by.has(l)) by.set(l, new Map());
+    const types = by.get(l);
+    if (!types.has(o.type)) types.set(o.type, []);
+    types.get(o.type).push(o);
   }
-  return Object.keys(TYPES).filter(t => by.has(t)).sort((a, b) => typeRank(a) - typeRank(b))
-    .map(t => ({ type: t, items: by.get(t), prefixes: byPrefix(by.get(t)) }));
+  return [...by].sort(([a], [b]) => byName(a, b)).map(([letter, types]) => ({
+    letter,
+    count: [...types.values()].reduce((n, x) => n + x.length, 0),
+    types: [...types].sort(([a], [b]) => typeRank(a) - typeRank(b)).map(([type, list]) => ({
+      type,
+      count: list.length,
+      prefixes: list.length > SPLIT && byPrefix(list).length > 1 ? byPrefix(list) : [{ prefix: '', items: list.sort((a, b) => byName(a.name, b.name)) }],
+    })),
+  }));
 });
 const tabItems = computed(() => {
   if (!cur.value) return [];
@@ -239,9 +257,10 @@ async function copy(t) { await navigator.clipboard.writeText(t || '').catch(() =
 <style scoped>
 .left { width: 300px; flex: none; }
 .right { flex: 1; min-width: 0; }
-.olist { margin-top: 6px; height: calc(100vh - 330px); min-height: 300px; overflow: auto; font-size: 13px; }
-.ghead { font-weight: 600; cursor: pointer; padding: 4px 2px; border-bottom: 1px solid #f2f4f7; }
-.phead { cursor: pointer; padding: 2px 4px 2px 12px; color: #344054; }
+.olist { margin-top: 6px; height: calc(100vh - 330px); min-height: 360px; overflow: auto; font-size: 13px; }
+.ghead { font-weight: 600; cursor: pointer; padding: 1px 2px; line-height: 18px; border-bottom: 1px solid #f2f4f7; }
+.thead { padding: 2px 4px 0 12px; font-size: 12px; color: #667085; }
+.phead { cursor: pointer; padding: 1px 4px 1px 18px; color: #344054; }
 .phead:hover { background: #eff8ff; }
 .oitem { padding: 2px 4px 2px 28px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oitem:hover { background: #eff8ff; }
