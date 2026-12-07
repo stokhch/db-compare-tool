@@ -225,6 +225,16 @@ app.get('/api/fs/list', h(req => {
   const parent = path.dirname(dir) !== dir ? path.dirname(dir) : (process.platform === 'win32' ? '' : null);
   return { path: dir, parent, entries };
 }));
+const analysis = require('./lib/analysis');
+app.get('/api/analysis', h(() => analysis.listAnalyses()));
+app.post('/api/analysis', h(req => analysis.createAnalysis(req.body.title)));
+app.get('/api/analysis/:name/download', (req, res) => {
+  const f = path.join(analysis.DIR, path.basename(req.params.name));
+  if (!fs.existsSync(f)) return res.status(404).send('Нет файла');
+  res.download(f);
+});
+app.get('/api/analysis/:name', h(req => analysis.readAnalysis(req.params.name)));
+app.post('/api/analysis/:name', h(req => analysis.appendAnalysis(req.params.name, req.body.text)));
 app.get('/api/compare-log', h(() => require('./lib/comparelog').listLogs()));
 app.get('/api/compare-log/:name', (req, res) => {
   const f = path.join(require('./lib/comparelog').LOG_DIR, path.basename(req.params.name));

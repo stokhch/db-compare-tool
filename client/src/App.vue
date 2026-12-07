@@ -16,6 +16,7 @@
       <div class="navgroup">Работа с базой</div>
       <router-link to="/objects">🗂️ Браузер объектов</router-link>
       <router-link to="/sql">⌨️ SQL-консоль</router-link>
+      <router-link to="/analysis">🧠 Анализ БД</router-link>
       <router-link to="/perf">⚡ Производительность</router-link>
       <router-link to="/health">🩺 Аудит здоровья</router-link>
       <router-link to="/search">🔎 Поиск по базе</router-link>

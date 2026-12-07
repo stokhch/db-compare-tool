@@ -29,6 +29,14 @@ assert(plan.block.includes("operation => 'EXPORT'") && plan.block.includes("'INC
 assert(exportPlan({ schemas: ['a', 'b'], content: 'data' }, { user: 'x' }).block.includes('TABLE/TABLE_DATA'));
 console.log('OK: задание экспорта Data Pump');
 
+const analysis = require('../server/lib/analysis');
+const made = analysis.createAnalysis('Тяжёлые запросы / dev');
+assert(/^\d{4}-\d\d-\d\d_Тяжёлые-запросы-dev\.md$/.test(made.name), made.name);
+assert(analysis.appendAnalysis(made.name, 'вывод').text.includes('вывод'));
+assert.strictEqual(analysis.listAnalyses()[0].title, 'Тяжёлые запросы / dev');
+assert.throws(() => analysis.readAnalysis('../connections.json'));
+console.log('OK: журнал анализов');
+
 import('../client/src/tree.js').then(({ byPrefix }) => {
   const g = byPrefix(['tr_pok', 'xt_b10', 'xt_b2', 'tr_razd', 'users', 'solo_x'].map(name => ({ name })));
   assert.deepStrictEqual(g.map(x => [x.prefix, x.items.map(o => o.name)]),
