@@ -1,6 +1,15 @@
 @echo off
 chcp 65001 >nul
 cd /d "%~dp0"
+rem В готовой сборке Node.js лежит в папке node
+if exist node
+ode.exe (
+  start "" http://localhost:3700
+  node
+ode.exe server\index.js
+  pause
+  goto :eof
+)
 if not exist node_modules (
   echo Первая установка зависимостей...
   call npm run setup || goto :err

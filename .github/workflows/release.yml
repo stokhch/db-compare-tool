@@ -1,0 +1,69 @@
+name: Release
+
+# Собирает db-compare-windows-x64.zip (Node.js, зависимости и готовый интерфейс внутри),
+# проверяет его запуск и публикует в релизе "windows-latest".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Dependencies, tests, interface
+        run: |
+          set -euo pipefail
+          npm ci
+          npm test
+          (cd client && npm ci && npm run build)
+
+      - name: Package
+        run: |
+          set -euo pipefail
+          out=dist/db-compare
+          mkdir -p "$out/client" "$out/node"
+          npm ci --omit=dev
+          cp -r server node_modules docs package.json package-lock.json README.md start.bat "$out/"
+          cp -r client/dist "$out/client/"
+          cp "$(node -p 'process.execPath.replace(/\/g, "/")')" "$out/node/node.exe"
+          (cd dist && 7z a -tzip ../db-compare-windows-x64.zip db-compare >/dev/null)
+
+      - name: Smoke test of the package
+        run: |
+          set -euo pipefail
+          mkdir check && cd check && 7z x ../db-compare-windows-x64.zip >/dev/null && cd db-compare
+          PORT=3799 ./node/node.exe server/index.js &
+          pid=$!
+          curl -sf --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:3799/api/connections
+          curl -sf http://127.0.0.1:3799/ | grep -qi "<div id"
+          kill $pid
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          notes="Сборка из коммита ${GITHUB_SHA::7}.
+          Распакуйте архив и запустите db-compare/start.bat: откроется http://localhost:3700. Устанавливать Node.js не нужно.
+          Для pg_dump и pg_restore нужен установленный клиент PostgreSQL.
+          При обновлении перенесите папку data из старой копии: в ней подключения и дампы."
+          if gh release view windows-latest >/dev/null 2>&1; then
+            git tag -f windows-latest && git push -f origin windows-latest
+            gh release upload windows-latest db-compare-windows-x64.zip --clobber
+            gh release edit windows-latest --notes "$notes"
+          else
+            gh release create windows-latest db-compare-windows-x64.zip --target "$GITHUB_SHA" --title "DB Compare для Windows" --notes "$notes"
+          fi

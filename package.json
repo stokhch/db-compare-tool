@@ -5,7 +5,7 @@
   "main": "server/index.js",
   "type": "commonjs",
   "scripts": {
-    "setup": "npm install && npm --prefix client install && npm --prefix client run build",
+    "setup": "npm install && cd client && npm install && npm run build",
     "build": "npm --prefix client run build",
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
