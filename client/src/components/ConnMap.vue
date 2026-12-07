@@ -1,0 +1,96 @@
+<template>
+  <!-- Карта подключений: четыре группы → базы данных → схемы -->
+  <div class="map">
+    <div v-for="g in groups" :key="g.key" class="column">
+      <div class="top" :class="[g.type, { empty: !g.databases.length }]">
+        <b>{{ g.title }}</b>
+        <span>баз: {{ g.databases.length }}</span>
+      </div>
+      <ul v-if="g.databases.length" class="tree">
+        <li v-for="d in g.databases" :key="d.key">
+          <div class="node db">
+            <b>{{ d.name }}</b><span v-if="g.showHost">{{ d.host }}</span>
+            <a href="#" :title="'Прочитать все схемы с сервера'" @click.prevent="loadSchemas(d)">{{ loading[d.key] ? '…' : 'все схемы' }}</a>
+          </div>
+          <div v-if="errors[d.key]" class="error small">{{ errors[d.key] }}</div>
+          <ul class="tree">
+            <li v-for="s in d.schemas" :key="s.name">
+              <div class="node schema" :class="{ other: !s.conns.length }" :title="s.conns.length ? 'Изменить подключение' : 'Схема есть на сервере, отдельного подключения нет'"
+                @click="s.conns.length && editConnection(s.conns[0])">
+                <b>{{ s.name }}</b><span v-for="c in s.conns" :key="c.id">{{ c.user }}</span>
+              </div>
+            </li>
+          </ul>
+        </li>
+      </ul>
+      <p v-else class="hint">Подключений нет</p>
+    </div>
+  </div>
+</template>
+
+<script setup>
+import { computed, reactive } from 'vue';
+import { api } from '../api';
+import { connections, editConnection } from '../store';
+import { byName } from '../tree';
+
+const GROUPS = [
+  { key: 'dev-oracle', title: 'DEV · Oracle', type: 'oracle', local: false },
+  { key: 'dev-postgres', title: 'DEV · PostgreSQL', type: 'postgres', local: false },
+  { key: 'local-oracle', title: 'Локальный Oracle', type: 'oracle', local: true },
+  { key: 'local-postgres', title: 'Локальный PostgreSQL', type: 'postgres', local: true },
+];
+const isLocal = c => /^(localhost|127\.0\.0\.1|::1)$/i.test(c.host);
+const loaded = reactive({}), loading = reactive({}), errors = reactive({});
+
+const groups = computed(() => GROUPS.map(g => {
+  const list = connections.value.filter(c => c.type === g.type && isLocal(c) === g.local);
+  const dbs = new Map();
+  for (const c of list) {
+    const name = c.database || c.connectString || '?';
+    const key = `${g.key}|${c.host}:${c.port}/${name}`;
+    if (!dbs.has(key)) dbs.set(key, { key, name, host: c.host, conns: [], schemas: new Map() });
+    const d = dbs.get(key);
+    d.conns.push(c);
+    // схема по умолчанию; если не задана — как пользователь (Oracle) или public (PostgreSQL)
+    const schema = c.schema || (c.type === 'oracle' ? c.user.split(' ')[0].toUpperCase() : 'public');
+    if (!d.schemas.has(schema)) d.schemas.set(schema, []);
+    d.schemas.get(schema).push(c);
+  }
+  const databases = [...dbs.values()].sort((a, b) => byName(a.name, b.name)).map(d => {
+    const names = new Set([...d.schemas.keys(), ...(loaded[d.key] || [])]);
+    return { ...d, schemas: [...names].sort(byName).map(name => ({ name, conns: d.schemas.get(name) || [] })) };
+  });
+  return { ...g, databases, showHost: new Set(databases.map(d => d.host)).size > 1 };
+}));
+
+async function loadSchemas(d) {
+  loading[d.key] = true; errors[d.key] = '';
+  try { loaded[d.key] = await api.get(`/connections/${d.conns[0].id}/schemas`); }
+  catch (e) { errors[d.key] = e.message.split('\n')[0]; }
+  loading[d.key] = false;
+}
+</script>
+
+<style scoped>
+.map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; align-items: start; }
+.top { border: 1px solid #d0d5dd; border-top: 4px solid #2e75d6; border-radius: 8px; background: #fff; padding: 10px 12px; display: flex; flex-direction: column; }
+.top.oracle { border-top-color: #d64541; }
+.top.empty { opacity: .6; }
+.top span, .node span, .node a { font-size: 12px; color: #667085; }
+.tree { list-style: none; margin: 0; padding: 0 0 0 14px; }
+.tree li { position: relative; padding: 10px 0 0 22px; }
+/* вертикальный ствол, горизонтальная ветка и наконечник стрелки */
+.tree li::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; border-left: 1.5px solid #98a2b3; }
+.tree li:last-child::before { bottom: auto; height: 27px; }
+.tree li > .node::before { content: ''; position: absolute; left: 0; top: 27px; width: 16px; border-top: 1.5px solid #98a2b3; }
+.tree li > .node::after { content: ''; position: absolute; left: 15px; top: 23px; border: 4.5px solid transparent; border-left-color: #667085; }
+.node { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; border: 1px solid #e4e7ec; border-radius: 6px; padding: 6px 10px; background: #fff; min-height: 34px; box-sizing: border-box; word-break: break-word; }
+.node.db { background: #f2f4f7; }
+.node.db a { margin-left: auto; }
+.node.schema { cursor: pointer; }
+.node.schema:hover { background: #eff8ff; }
+.node.schema.other { cursor: default; border-style: dashed; }
+.small { font-size: 12px; padding: 2px 0; }
+@media (max-width: 1100px) { .map { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+</style>

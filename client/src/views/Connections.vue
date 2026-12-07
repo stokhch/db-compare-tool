@@ -6,6 +6,7 @@
       <DxButton text="Импорт из pgpass" icon="import" styling-mode="outlined" @click="importPgpass" />
       <DxButton text="Обновить" icon="refresh" styling-mode="outlined" @click="loadConnections" />
     </div>
+    <ConnMap />
     <div class="panel" style="padding:0">
       <DxDataGrid :data-source="connections" key-expr="id" :show-borders="false" :row-alternation-enabled="true"
         :column-auto-width="true" no-data-text="Подключений пока нет — добавьте первое" @row-dbl-click="e => openEdit(e.data)">
@@ -41,6 +42,7 @@ import { reactive } from 'vue';
 import { DxDataGrid, DxColumn, DxGrouping } from 'devextreme-vue/data-grid';
 import { DxButton } from 'devextreme-vue/button';
 import { confirm } from 'devextreme/ui/dialog';
+import ConnMap from '../components/ConnMap.vue';
 import { api, safe, toast } from '../api';
 import { connections, loadConnections, serverGroup, typeTitle, editConnection } from '../store';
 
