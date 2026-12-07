@@ -45,6 +45,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir check && cd check && 7z x ../db-compare-windows-x64.zip >/dev/null && cd db-compare
+          grep -qF 'node\node.exe server\index.js' start.bat
           PORT=3799 ./node/node.exe server/index.js &
           pid=$!
           curl -sf --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:3799/api/connections

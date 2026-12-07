@@ -2,11 +2,9 @@
 chcp 65001 >nul
 cd /d "%~dp0"
 rem В готовой сборке Node.js лежит в папке node
-if exist node
-ode.exe (
+if exist node\node.exe (
   start "" http://localhost:3700
-  node
-ode.exe server\index.js
+  node\node.exe server\index.js
   pause
   goto :eof
 )
