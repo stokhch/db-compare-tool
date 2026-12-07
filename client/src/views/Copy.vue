@@ -67,6 +67,7 @@
         </div>
         <div v-if="pd.mode === 'restore_only'" class="col">
           <div class="field"><label>Файл дампа</label><DxSelectBox v-model:value="pd.dumpFile" :items="dumps" display-expr="label" value-expr="name" /></div>
+          <div class="field"><label>Или полный путь к своему файлу (важнее списка)</label><DxTextBox v-model:value="pd.dumpPath" placeholder="C:\dumps\base.dump" /></div>
         </div>
         <div v-if="pd.mode !== 'dump_only'" class="col">
           <div class="field"><label>Приёмник (PostgreSQL)</label><ConnSelect v-model="pd.targetId" only="postgres" /></div>
@@ -83,6 +84,11 @@
         <DxCheckBox v-model:value="pd.noPrivileges" text="Без прав (--no-privileges)" />
       </div>
       <div class="toolbar"><DxButton text="Запустить" icon="runner" type="default" @click="runPgDump" /></div>
+      <div class="toolbar">
+        <DxSelectBox v-model:value="presetName" :items="presets.map(p => p.name)" placeholder="Шаблон запуска" :width="260" @value-changed="applyPreset" />
+        <DxTextBox v-model:value="newPreset" placeholder="Название нового шаблона" :width="260" />
+        <DxButton text="Сохранить шаблон" icon="save" styling-mode="outlined" @click="savePreset" />
+      </div>
       <h3 style="margin-top:16px">Файлы дампов</h3>
       <DxDataGrid :data-source="dumps" :show-borders="true" no-data-text="Дампов нет">
         <DxColumn data-field="name" caption="Файл" />
@@ -258,7 +264,24 @@ async function runTransfer() {
 }
 
 // --- pg_dump
-const pd = reactive({ mode: 'dump_restore', sourceId: null, targetId: null, schemas: [], tables: [], content: 'all', jobs: 2, clean: false, createDatabase: true, deleteDumpAfter: false, noOwner: true, noPrivileges: true, dumpFile: null });
+const pd = reactive({ mode: 'dump_restore', sourceId: null, targetId: null, schemas: [], tables: [], content: 'all', jobs: 2, clean: false, createDatabase: true, deleteDumpAfter: false, noOwner: true, noPrivileges: true, dumpFile: null, dumpPath: '' });
+// Шаблоны запуска (например «обновить локальную копию»): в них только параметры формы, без паролей
+const PRESETS = 'pgdumpPresets';
+const presets = ref(JSON.parse(localStorage.getItem(PRESETS) || '[]'));
+const presetName = ref(null); const newPreset = ref('');
+function savePreset() {
+  const name = newPreset.value.trim();
+  if (!name) return toast('Укажите название шаблона', 'warning');
+  presets.value = [...presets.value.filter(p => p.name !== name), { name, params: JSON.parse(JSON.stringify(pd)) }];
+  localStorage.setItem(PRESETS, JSON.stringify(presets.value));
+  newPreset.value = ''; presetName.value = name; toast('Шаблон сохранён');
+}
+function applyPreset(e) {
+  const p = presets.value.find(x => x.name === e.value);
+  if (!p) return;
+  Object.assign(pd, JSON.parse(JSON.stringify(p.params)));
+  if (pd.sourceId) loadPdSchemas(pd.sourceId);
+}
 const pdSchemas = ref([]); const dumps = ref([]);
 async function loadPdSchemas(id) { pdSchemas.value = id ? (await safe(() => api.get(`/connections/${id}/schemas`))) || [] : []; }
 async function loadDumps() { const r = await safe(() => api.get('/dumps')); if (r) dumps.value = r.map(d => ({ ...d, label: `${d.name} (${fmtSize(d.size)})` })); }
@@ -266,7 +289,7 @@ async function delDump(name) { if (await confirm(`Удалить ${name}?`, 'П�
 async function runPgDump() {
   if (pd.mode !== 'restore_only' && !pd.sourceId) return toast('Выберите источник', 'warning');
   if (pd.mode !== 'dump_only' && !pd.targetId) return toast('Выберите приёмник', 'warning');
-  if (pd.mode === 'restore_only' && !pd.dumpFile) return toast('Выберите файл дампа', 'warning');
+  if (pd.mode === 'restore_only' && !pd.dumpFile && !pd.dumpPath) return toast('Выберите файл дампа', 'warning');
   const params = await pfPd.value.gate(JSON.parse(JSON.stringify(pd)));
   if (!params) return;
   const j = await safe(() => api.post('/jobs/pgdump', params));

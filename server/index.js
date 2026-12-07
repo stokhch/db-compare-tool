@@ -30,6 +30,7 @@ app.get('/api/connections', h(() => store.listConnections().map(store.publicConn
 app.post('/api/connections', h(req => store.saveConnection(req.body)));
 app.put('/api/connections/:id', h(req => store.saveConnection({ ...req.body, id: req.params.id })));
 app.delete('/api/connections/:id', h(req => { store.deleteConnection(req.params.id); return { ok: true }; }));
+app.post('/api/connections/import-pgpass', h(() => require('./lib/pgpass').importPgpass(store)));
 app.post('/api/connections/test', h(async req => {
   const c = { ...req.body };
   if (!c.password && c.id) { try { c.password = store.getConnection(c.id).password; } catch { /* новое */ } }

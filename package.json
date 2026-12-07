@@ -9,7 +9,7 @@
     "build": "npm --prefix client run build",
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "test": "node test/unit.test.js",
+    "test": "node test/unit.test.js && node test/pgpass.test.js",
     "suite": "node server/cli.js suite"
   },
   "engines": { "node": ">=18" },

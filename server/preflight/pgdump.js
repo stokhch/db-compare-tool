@@ -63,7 +63,8 @@ async function preflightPgDump(p) {
       }
     }
   } else {
-    const file = p.dumpFile ? path.join(DUMPS, path.basename(p.dumpFile)) : null;
+    const file = p.dumpPath ? path.resolve(String(p.dumpPath).trim().replace(/^"|"$/g, ''))
+      : p.dumpFile ? path.join(DUMPS, path.basename(p.dumpFile)) : null;
     if (!file || !fs.existsSync(file)) issues.push({ id: 'file', level: 'error', blocking: true, title: 'Файл дампа не выбран или не найден', fixes: [] });
     else {
       const r = await run(pgTool('pg_restore'), ['-l', file], { captureStdout: true, logStdout: false }).catch(e => ({ code: 1, stdout: e.message }));

@@ -18,6 +18,8 @@ function pgEnv(c) {
 async function runPgDump(p, ctx) {
   const mode = p.mode || 'dump_restore'; // dump_restore | dump_only | restore_only
   let file = p.dumpFile ? path.join(DUMPS, path.basename(p.dumpFile)) : null;
+  // восстановление может брать файл из любой папки, а не только из data/dumps
+  if (mode === 'restore_only' && p.dumpPath) file = path.resolve(String(p.dumpPath).trim().replace(/^"|"$/g, ''));
   const result = { mode, file: null, dumpSize: null, restoreWarnings: 0 };
 
   if (mode !== 'restore_only') {

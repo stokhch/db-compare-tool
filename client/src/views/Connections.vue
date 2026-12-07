@@ -3,6 +3,7 @@
     <h2 class="page">Подключения</h2>
     <div class="toolbar">
       <DxButton text="Добавить подключение" icon="add" type="default" @click="openEdit()" />
+      <DxButton text="Импорт из pgpass" icon="import" styling-mode="outlined" @click="importPgpass" />
       <DxButton text="Обновить" icon="refresh" styling-mode="outlined" @click="loadConnections" />
     </div>
     <div class="panel" style="padding:0">
@@ -122,6 +123,10 @@ async function save() {
   if (!form.host || !form.user) return toast('Укажите хост и пользователя', 'warning');
   const r = await safe(() => (form.id ? api.put(`/connections/${form.id}`, form) : api.post('/connections', form)));
   if (r) { popup.value = false; toast('Сохранено'); loadConnections(); }
+}
+async function importPgpass() {
+  const r = await safe(() => api.post('/connections/import-pgpass', {}));
+  if (r) { toast(`Добавлено: ${r.added}, уже были: ${r.skipped}`); loadConnections(); }
 }
 async function remove(row) {
   if (!(await confirm(`Удалить подключение «${row.name}»?`, 'Подтверждение'))) return;
