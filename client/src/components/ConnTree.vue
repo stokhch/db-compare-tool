@@ -6,7 +6,7 @@
         styling-mode="outlined" :hint="open ? 'Свернуть дерево' : 'Развернуть дерево'" @click="open = !open" />
       <DxButton icon="edit" styling-mode="outlined" hint="Изменить подключение и пароль" :disabled="!current" @click="editConnection(current)" />
     </div>
-    <ConnMap v-if="open" pick :only="only" :selected="selected" :selected-schema="schema" style="margin-top:8px" @pick="pick" />
+    <ConnMap v-if="open" pick :narrow="autoClose" :only="only" :selected="selected" :selected-schema="schema" style="margin-top:8px" @pick="pick" />
   </div>
 </template>
 

@@ -11,6 +11,7 @@
           <a href="#" title="Раскрыть только буквы: видны типы и группы" @click.prevent="expandLetters">развернуть буквы</a>
           <a href="#" title="Раскрыть всё до объектов" @click.prevent="setAll(true)">всё</a>
           <a href="#" @click.prevent="setAll(false)">свернуть всё</a>
+          <a v-if="loadedAt" href="#" class="fresh" :title="`Список прочитан ${new Date(loadedAt).toLocaleString('ru')}. Щёлкните, чтобы перечитать из базы`" @click.prevent="loadList(true)">↻ {{ new Date(loadedAt).toLocaleString('ru', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) }}</a>
         </div>
         <div class="olist">
           <template v-for="l in letters" :key="l.letter">
@@ -205,18 +206,21 @@ const tabIndex = computed(() => Math.max(0, tabItems.value.findIndex(x => x.key 
 const errLines = computed(() => new Set((det.value && det.value.errors || []).map(e => Number(e.line))));
 const lines = s => String(s || '').split('\n');
 
-async function loadList() {
-  objects.value = []; cur.value = null; det.value = null;
+const loadedAt = ref(null);
+async function loadList(refresh = false) {
+  objects.value = []; loadedAt.value = null;
+  const key = `${db.value.connId}|${db.value.schema}`; cur.value = null; det.value = null;
   if (!db.value.connId || !db.value.schema) return;
   loadingList.value = true;
-  const r = await safe(() => api.get(`/connections/${db.value.connId}/objects?schema=${encodeURIComponent(db.value.schema)}`));
+  const r = await safe(() => api.get(`/connections/${db.value.connId}/objects?cache=1${refresh === true ? '&refresh=1' : ''}&schema=${encodeURIComponent(db.value.schema)}`));
+  if (key !== `${db.value.connId}|${db.value.schema}`) return; // пока грузили, выбрали другую схему
   loadingList.value = false;
   if (r) {
-    objects.value = r.objects;
+    objects.value = r.objects; loadedAt.value = r.loadedAt;
     if (route.query.name) { const o = r.objects.find(x => x.name === route.query.name && (!route.query.type || x.type === route.query.type)); if (o) open(o); }
   }
 }
-watch(() => [db.value.connId, db.value.schema], loadList, { immediate: true });
+watch(() => [db.value.connId, db.value.schema], () => loadList(), { immediate: true });
 
 async function open(o) {
   const same = cur.value && cur.value.type === o.type && cur.value.name === o.name;
@@ -281,7 +285,8 @@ async function copy(t) { await navigator.clipboard.writeText(t || '').catch(() =
 .lvl { float: right; font-weight: 400; color: #98a2b3; }
 .lvl a { padding: 0 3px; cursor: pointer; }
 .lvl a:hover { color: #2e75d6; }
-.treebar { display: flex; gap: 12px; margin-top: 6px; font-size: 12px; }
+.treebar { display: flex; gap: 10px; margin-top: 6px; font-size: 12px; white-space: nowrap; }
+.fresh { margin-left: auto; }
 .phead { cursor: pointer; padding: 1px 4px 1px 18px; color: #344054; }
 .phead:hover { background: #eff8ff; }
 .oitem { padding: 2px 4px 2px 28px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

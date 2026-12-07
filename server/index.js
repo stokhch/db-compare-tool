@@ -40,7 +40,12 @@ app.post('/api/connections/test', h(async req => {
   return { ok: true, version, ms: Date.now() - t0 };
 }));
 app.get('/api/connections/:id/schemas', h(req => withDb(req.params.id, db => db.schemas())));
-app.get('/api/connections/:id/objects', h(req => withDb(req.params.id, db => listObjects(db, req.query.schema || db.defaultSchema))));
+// cache=1 — взять сохранённый список (дерево браузера объектов), refresh=1 — перечитать из базы
+app.get('/api/connections/:id/objects', h(req => {
+  const load = () => withDb(req.params.id, db => listObjects(db, req.query.schema || db.defaultSchema));
+  if (req.query.cache !== '1') return load();
+  return require('./lib/objcache').cachedObjects(req.params.id, req.query.schema || '', req.query.refresh === '1', load);
+}));
 app.get('/api/connections/:id/topsql', h(req => withDb(req.params.id, db => topSql(db, req.query.schema || db.defaultSchema, req.query.limit, req.query.all === '1'))));
 app.get('/api/connections/:id/procedures', h(req => withDb(req.params.id, db => listProcedures(db, req.query.schema || db.defaultSchema))));
 app.post('/api/calc/template', h(req => buildTemplate(req.body)));
