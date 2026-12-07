@@ -6,9 +6,9 @@
       <DxButton text="Импорт из pgpass" icon="import" styling-mode="outlined" @click="importPgpass" />
       <DxButton text="Обновить" icon="refresh" styling-mode="outlined" @click="loadConnections" />
     </div>
-    <ConnMap />
+    <ConnMap @group="f => (filter = f)" />
     <div class="panel" style="padding:0">
-      <DxDataGrid :data-source="connections" key-expr="id" :show-borders="false" :row-alternation-enabled="true"
+      <DxDataGrid :data-source="shown" key-expr="id" :show-borders="false" :row-alternation-enabled="true"
         :column-auto-width="true" no-data-text="Подключений пока нет — добавьте первое" @row-dbl-click="e => openEdit(e.data)">
         <DxGrouping :auto-expand-all="true" />
         <DxColumn caption="Сервер" :group-index="0" :calculate-cell-value="serverGroup" />
@@ -38,7 +38,7 @@
 </template>
 
 <script setup>
-import { reactive } from 'vue';
+import { computed, reactive, shallowRef } from 'vue';
 import { DxDataGrid, DxColumn, DxGrouping } from 'devextreme-vue/data-grid';
 import { DxButton } from 'devextreme-vue/button';
 import { confirm } from 'devextreme/ui/dialog';
@@ -47,6 +47,9 @@ import { api, safe, toast } from '../api';
 import { connections, loadConnections, serverGroup, typeTitle, editConnection } from '../store';
 
 const tests = reactive({});
+// отбор по верхней карточке карты (null — показать все)
+const filter = shallowRef(null);
+const shown = computed(() => (filter.value ? connections.value.filter(filter.value) : connections.value));
 const openEdit = (row, duplicate = false) => editConnection(row, duplicate);
 const addr = r => r.type === 'oracle' && r.connectString ? r.connectString : `${r.host}:${r.port}/${r.database}`;
 

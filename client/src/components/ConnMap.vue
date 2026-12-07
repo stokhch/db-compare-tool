@@ -2,11 +2,12 @@
   <!-- Карта подключений: четыре группы → базы данных → схемы -->
   <div class="map" :class="{ picking: pick }">
     <div v-for="g in groups" :key="g.key" class="column">
-      <div class="top" :class="[g.type, { empty: !g.databases.length }]">
+      <div class="top" :class="[g.type, { empty: !g.databases.length, chosen: chosen === g.key }]" role="button" :aria-pressed="chosen === g.key"
+        :title="chosen === g.key ? 'Щёлкните ещё раз, чтобы показать всё' : 'Показать только эту группу'" @click="choose(g.key)">
         <b>{{ g.title }}</b>
         <span>баз: {{ g.databases.length }}</span>
       </div>
-      <ul v-if="g.databases.length" class="tree">
+      <ul v-if="g.databases.length && (!chosen || chosen === g.key)" class="tree">
         <li v-for="d in g.databases" :key="d.key">
           <div class="node db">
             <b>{{ d.name }}</b><span v-if="g.showHost">{{ d.host }}</span>
@@ -23,13 +24,13 @@
           </ul>
         </li>
       </ul>
-      <p v-else class="hint">Подключений нет</p>
+      <p v-else-if="!g.databases.length" class="hint">Подключений нет</p>
     </div>
   </div>
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue';
+import { computed, reactive, ref } from 'vue';
 import { api } from '../api';
 import { connections, editConnection } from '../store';
 import { byName } from '../tree';
@@ -40,7 +41,14 @@ const props = defineProps({
   selectedSchema: String,
   only: { type: String, default: '' }, // 'oracle' | 'postgres'
 });
-const emit = defineEmits(['pick']);
+const emit = defineEmits(['pick', 'group']);
+// выбранная верхняя карточка; повторный щелчок снимает выбор
+const chosen = ref(null);
+function choose(key) {
+  chosen.value = chosen.value === key ? null : key;
+  emit('group', chosen.value && (c => groupOf(c) === chosen.value));
+}
+const groupOf = c => GROUPS.find(g => g.type === c.type && g.local === isLocal(c)).key;
 function click(d, s, c = s.conns[0]) {
   if (props.pick) emit('pick', c || d.conns[0], s.name);
   else if (c) editConnection(c);
@@ -90,7 +98,9 @@ async function loadSchemas(d) {
 .map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; align-items: start; }
 .top { border: 1px solid #d0d5dd; border-top: 4px solid #2e75d6; border-radius: 8px; background: #fff; padding: 10px 12px; display: flex; flex-direction: column; }
 .top.oracle { border-top-color: #d64541; }
+.top { cursor: pointer; }
 .top.empty { opacity: .6; }
+.top.chosen { background: #d1e9ff; border-color: #2e75d6; opacity: 1; }
 .top span, .node span, .node a { font-size: 12px; color: #667085; }
 .tree { list-style: none; margin: 0; padding: 0 0 0 14px; }
 .tree li { position: relative; padding: 10px 0 0 22px; }
