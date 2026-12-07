@@ -38,6 +38,9 @@ jobs:
           npm ci --omit=dev
           cp -r server node_modules docs package.json package-lock.json README.md start.bat "$out/"
           cp -r client/dist "$out/client/"
+          git clone -q --depth 1 --branch v5.11 https://github.com/darold/pgFormatter.git pgf
+          mkdir -p "$out/vendor/pgformatter"
+          cp -r pgf/pg_format pgf/lib pgf/LICENSE "$out/vendor/pgformatter/"
           cp "$(cygpath -u "$(node -p process.execPath)")" "$out/node/node.exe"
           (cd dist && 7z a -tzip ../db-compare-windows-x64.zip db-compare >/dev/null)
 
@@ -50,6 +53,7 @@ jobs:
           pid=$!
           curl -sf --retry 20 --retry-delay 1 --retry-all-errors http://127.0.0.1:3799/api/connections
           curl -sf http://127.0.0.1:3799/ | grep -qi "<div id"
+          curl -sf -X POST http://127.0.0.1:3799/api/format -H 'Content-Type: application/json' -d '{"sql":"select 1 from t"}' | grep -q FROM -i
           kill $pid
 
       - name: Publish release

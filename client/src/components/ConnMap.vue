@@ -94,8 +94,8 @@ async function loadSchemas(d) {
 <style scoped>
 .node.schema.sel { background: #d1e9ff; border-color: #2e75d6; }
 .node span.who { color: #1d4ed8; font-weight: 600; }
-.map.picking { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; font-size: 13px; }
-.map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; align-items: start; }
+.map.picking { grid-template-columns: repeat(auto-fill, minmax(165px, 210px)); gap: 10px; font-size: 13px; }
+.map { display: grid; grid-template-columns: repeat(4, minmax(0, calc((100% - 42px) * .1875))); gap: 14px; margin-bottom: 14px; align-items: start; }
 .top { border: 1px solid #d0d5dd; border-top: 4px solid #2e75d6; border-radius: 8px; background: #fff; padding: 10px 12px; display: flex; flex-direction: column; }
 .top.oracle { border-top-color: #d64541; }
 .top { cursor: pointer; }
@@ -117,4 +117,8 @@ async function loadSchemas(d) {
 .node.schema.other { cursor: default; border-style: dashed; }
 .small { font-size: 12px; padding: 2px 0; }
 @media (max-width: 1100px) { .map { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.top { padding: 8px 10px; }
+.node { padding: 5px 8px; }
+.tree { padding-left: 8px; }
+.tree li { padding-left: 20px; }
 </style>

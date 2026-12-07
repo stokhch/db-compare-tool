@@ -16,7 +16,7 @@ import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 import { DxButton } from 'devextreme-vue/button';
 import { highlightLines, formatSql } from '../sqltext';
-import { toast } from '../api';
+import { api, toast } from '../api';
 
 const props = defineProps({
   code: String,
@@ -30,8 +30,17 @@ watch(() => props.code, () => { formatted.value = null; });
 const text = computed(() => formatted.value ?? props.code ?? '');
 const html = computed(() => highlightLines(text.value, props.dialect));
 
-function toggle() {
+async function toggle() {
   if (formatted.value) { formatted.value = null; return; }
+  // для PostgreSQL сначала pgFormatter (он понимает PL/pgSQL), встроенный форматтер — запасной
+  if (props.dialect !== 'oracle') {
+    const code = props.code;
+    try {
+      const r = await api.post('/format', { sql: code });
+      if (code === props.code) formatted.value = r.text;
+      return;
+    } catch (e) { console.warn(e.message); }
+  }
   try { formatted.value = formatSql(props.code, props.dialect); } catch (e) { toast(e.message.split('\n')[0], 'warning'); }
 }
 function save() {

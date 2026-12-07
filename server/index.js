@@ -129,6 +129,7 @@ app.get('/api/files/sync/:jobId/:name', (req, res) => {
 const sqlTools = require('./tools/sql');
 const snapshots = require('./history/snapshots');
 const backups = require('./tools/backup');
+app.post('/api/format', h(async req => ({ text: await require('./tools/pgformat').pgFormat(String(req.body.sql || '')) })));
 app.post('/api/sql/run', h(req => sqlTools.runSql(req.body.connId, req.body.sql, req.body)));
 app.post('/api/sql/compare', h(req => sqlTools.compareSql(req.body)));
 app.get('/api/connections/:id/activity', h(req => sqlTools.activity(req.params.id)));

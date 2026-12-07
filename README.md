@@ -23,6 +23,10 @@
 
 ora2pg не переписан, а подключён как внешняя утилита: приложение собирает `ora2pg.conf` из сохранённых подключений и показывает результат.
 
+## Форматирование кода
+
+Для PostgreSQL используется [pgFormatter](https://github.com/darold/pgFormatter) (нужен Perl: из комплекта plsql2pg или свой), запасной вариант и Oracle — [sql-formatter](https://github.com/sql-formatter-org/sql-formatter). Подсветка — [highlight.js](https://github.com/highlightjs/highlight.js). Форматирование меняет только пробелы и переносы: если результат отличается чем-то ещё, он отбрасывается. В готовой сборке pgFormatter уже есть; при запуске из исходников: `git clone --depth 1 --branch v5.11 https://github.com/darold/pgFormatter.git vendor/pgformatter`.
+
 ## Установка (Windows)
 
 **Готовая сборка:** скачайте [db-compare-windows-x64.zip](https://github.com/stokhch/db-compare-tool/releases/tag/windows-latest), распакуйте и запустите `start.bat`. Node.js внутри архива. Сборка обновляется после каждого изменения в `main`.
