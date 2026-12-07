@@ -25,6 +25,7 @@ const router = createRouter({
     { path: '/code', component: () => import('./views/CodeScan.vue'), meta: { title: 'Код приложения' } },
     { path: '/suites', component: () => import('./views/Suites.vue'), meta: { title: 'Регламент' } },
     { path: '/dump', component: () => import('./views/DumpImport.vue'), meta: { title: 'Импорт дампа' } },
+    { path: '/export', component: () => import('./views/DumpExport.vue'), meta: { title: 'Экспорт дампа' } },
     { path: '/copy', component: () => import('./views/Copy.vue'), meta: { title: 'Копирование' } },
     { path: '/objects', component: () => import('./views/ObjectBrowser.vue'), meta: { title: 'Браузер объектов' } },
     { path: '/sql', component: () => import('./views/SqlConsole.vue'), meta: { title: 'SQL-консоль' } },

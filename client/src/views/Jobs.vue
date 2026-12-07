@@ -1,7 +1,10 @@
 <template>
   <div>
     <h2 class="page">Задачи</h2>
-    <div class="toolbar"><DxButton text="Обновить" icon="refresh" styling-mode="outlined" @click="load" /></div>
+    <div class="toolbar"><DxButton text="Обновить" icon="refresh" styling-mode="outlined" @click="load" />
+      <span v-if="logs.length" class="hint">Журнал расхождений (CSV для Excel):</span>
+      <a v-for="l in logs" :key="l.name" :href="`/api/compare-log/${l.name}`">{{ l.name }}</a>
+    </div>
     <div class="panel" style="padding:8px">
       <DxDataGrid :data-source="jobs" key-expr="id" :show-borders="false" :row-alternation-enabled="true" :column-auto-width="true"
         :focused-row-enabled="true" :focused-row-key="openId" @row-click="e => (openId = e.data.id)">
@@ -38,6 +41,7 @@ import { api, safe, STATUS, fmtMs, fmtNum } from '../api';
 
 const router = useRouter();
 const jobs = ref([]);
+const logs = ref([]);
 const openId = ref(null);
 const TYPES = { 'schema-compare': 'Схемы', 'data-compare': 'Данные', transfer: 'Перелив', pgdump: 'pg_dump', datapump: 'Data Pump', ora2pg: 'ora2pg', 'data-sync': 'Синхр. данных', 'apply-sql': 'Скрипт', profile: 'Профиль', pipeline: 'Миграция', delta: 'Догрузка', extras: 'Окружение', codescan: 'Код', 'query-compare': 'Запросы', 'calc-verify': 'Расчёты', 'agg-compare': 'Агрегаты', suite: 'Регламент', readiness: 'Готовность', 'unit-tests': 'Юнит-тесты', 'deps-check': 'Зависимости', 'dump-analyze': 'Анализ дампа', 'dump-import': 'Импорт дампа', 'plan-compare': 'Планы', 'index-advice': 'Индексы', health: 'Аудит', 'db-search': 'Поиск', 'db-docs': 'Документация', backup: 'Копия', 'pii-scan': 'Перс. данные', 'test-copy': 'Тест. копия', 'schema-snapshot': 'Снимок' };
 const ROUTES = { 'schema-compare': '/schema', 'data-compare': '/data', profile: '/profile', pipeline: '/migrate', delta: '/migrate', extras: '/migrate', codescan: '/code', 'query-compare': '/checks', 'calc-verify': '/checks', 'agg-compare': '/checks', readiness: '/checks', 'unit-tests': '/checks', 'deps-check': '/migrate', 'dump-analyze': '/dump', 'dump-import': '/dump', transfer: '/copy', pgdump: '/copy', datapump: '/copy', ora2pg: '/copy', 'plan-compare': '/perf', 'index-advice': '/perf', health: '/health', 'db-search': '/search', 'db-docs': '/docs', backup: '/backups', 'pii-scan': '/testcopy', 'test-copy': '/testcopy' };
@@ -72,7 +76,10 @@ function summaryText(r) {
     default: return '';
   }
 }
-async function load() { const r = await safe(() => api.get('/jobs')); if (r) jobs.value = r; }
+async function load() {
+  const r = await safe(() => api.get('/jobs')); if (r) jobs.value = r;
+  logs.value = (await safe(() => api.get('/compare-log'))) || [];
+}
 async function remove(j) { await safe(() => api.del(`/jobs/${j.id}`)); if (openId.value === j.id) openId.value = null; load(); }
 function openResult(j) { router.push({ path: ROUTES[j.type], query: { job: j.id } }); }
 onMounted(load);

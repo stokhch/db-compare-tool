@@ -27,11 +27,19 @@ function implicitRefs(meta) {
   return out;
 }
 
+/** Отбор находок по списку объектов: имя может быть «таблица», «схема.таблица», «таблица.колонка», «ТИП имя». */
+function objectFilter(objects) {
+  if (!objects || !objects.length) return () => true;
+  const names = new Set(objects.map(o => K(o.name)));
+  return label => K(label).split(/[.\s]+/).some(part => names.has(part.replace(/^"|"$/g, '')));
+}
+
 async function runHealth(p, ctx) {
+  const selected = objectFilter(p.objects);
   const conn = getConnection(p.connId);
   const db = await connect(conn);
   const f = [];
-  const add = (group, level, object, text, sql) => f.push({ group, level, object, text, sql: sql || null });
+  const add = (group, level, object, text, sql) => { if (selected(object)) f.push({ group, level, object, text, sql: sql || null }); };
   try {
     ctx.progress(0, 0, 'Структура…');
     const meta = await loadMeta(db, p.schema, {}, null);
@@ -115,7 +123,7 @@ async function runHealth(p, ctx) {
 
     // «сироты»: связь по смыслу без внешнего ключа
     if (p.orphans !== false) {
-      const refs = implicitRefs(meta).slice(0, 40);
+      const refs = implicitRefs(meta).filter(r => selected(r.table)).slice(0, 40);
       for (const [i, r] of refs.entries()) {
         ctx.checkCancel();
         ctx.progress(i, refs.length, `Сироты: ${r.table}.${r.column}`);
@@ -135,4 +143,4 @@ async function runHealth(p, ctx) {
   } finally { await db.close(); }
 }
 
-module.exports = { runHealth, implicitRefs };
+module.exports = { runHealth, implicitRefs, objectFilter };

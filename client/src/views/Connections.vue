@@ -9,14 +9,15 @@
     <div class="panel" style="padding:0">
       <DxDataGrid :data-source="connections" key-expr="id" :show-borders="false" :row-alternation-enabled="true"
         :column-auto-width="true" no-data-text="Подключений пока нет — добавьте первое" @row-dbl-click="e => openEdit(e.data)">
-        <DxColumn data-field="name" caption="Название" />
-        <DxColumn data-field="type" caption="СУБД" cell-template="typeCell" :width="110" />
+        <DxGrouping :auto-expand-all="true" />
+        <DxColumn caption="Сервер" :group-index="0" :calculate-cell-value="serverGroup" />
+        <DxColumn caption="СУБД" :group-index="1" :calculate-cell-value="typeTitle" />
+        <DxColumn data-field="name" caption="Название" sort-order="asc" />
         <DxColumn caption="Адрес" :calculate-cell-value="addr" />
         <DxColumn data-field="user" caption="Пользователь" />
         <DxColumn data-field="schema" caption="Схема по умолчанию" />
         <DxColumn caption="Проверка" cell-template="testCell" :width="260" />
         <DxColumn caption="" cell-template="actions" :width="150" />
-        <template #typeCell="{ data }">{{ data.value === 'oracle' ? '🟥 Oracle' : '🟦 PostgreSQL' }}</template>
         <template #testCell="{ data }">
           <span v-if="tests[data.data.id]" :class="tests[data.data.id].ok ? 'ok' : 'error'" :title="tests[data.data.id].text">
             {{ tests[data.data.id].text.slice(0, 60) }}</span>
@@ -74,7 +75,7 @@
 
 <script setup>
 import { reactive, ref } from 'vue';
-import { DxDataGrid, DxColumn } from 'devextreme-vue/data-grid';
+import { DxDataGrid, DxColumn, DxGrouping } from 'devextreme-vue/data-grid';
 import { DxButton } from 'devextreme-vue/button';
 import { DxPopup } from 'devextreme-vue/popup';
 import { DxTextBox } from 'devextreme-vue/text-box';
@@ -84,7 +85,7 @@ import { DxRadioGroup } from 'devextreme-vue/radio-group';
 import { DxCheckBox } from 'devextreme-vue/check-box';
 import { confirm } from 'devextreme/ui/dialog';
 import { api, safe, toast, fmtMs } from '../api';
-import { connections, loadConnections } from '../store';
+import { connections, loadConnections, serverGroup, typeTitle } from '../store';
 
 const types = [{ v: 'oracle', t: 'Oracle' }, { v: 'postgres', t: 'PostgreSQL' }];
 const popup = ref(false);

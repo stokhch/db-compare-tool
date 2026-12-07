@@ -11,6 +11,7 @@
       <router-link to="/migrate">🚚 Миграция</router-link>
       <router-link to="/copy">📦 Копирование</router-link>
       <router-link to="/dump">🗄️ Импорт дампа</router-link>
+      <router-link to="/export">📤 Экспорт дампа</router-link>
       <router-link to="/code">🧑‍💻 Код приложения</router-link>
       <div class="navgroup">Работа с базой</div>
       <router-link to="/objects">🗂️ Браузер объектов</router-link>

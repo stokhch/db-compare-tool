@@ -2,7 +2,7 @@
   <div class="col">
     <div class="field">
       <label>{{ label }} — подключение</label>
-      <DxSelectBox :items="items" display-expr="text" value-expr="id" :value="modelValue.connId"
+      <DxSelectBox :data-source="source" :grouped="true" display-expr="text" value-expr="id" :value="modelValue.connId"
         placeholder="Выберите базу…" :search-enabled="true" @value-changed="onConn" />
     </div>
     <div class="field">
@@ -18,7 +18,9 @@
 import { computed, ref, watch } from 'vue';
 import { DxSelectBox } from 'devextreme-vue/select-box';
 import { api, safe } from '../api';
-import { connections } from '../store';
+import DataSource from 'devextreme/data/data_source';
+import ArrayStore from 'devextreme/data/array_store';
+import { connections, serverGroup, typeTitle } from '../store';
 
 const props = defineProps({
   modelValue: { type: Object, required: true },
@@ -29,7 +31,8 @@ const emit = defineEmits(['update:modelValue']);
 const schemas = ref([]);
 const items = computed(() => connections.value
   .filter(c => !props.only || c.type === props.only)
-  .map(c => ({ id: c.id, text: `${c.type === 'oracle' ? '🟥 Oracle' : '🟦 PG'} · ${c.name}`, schema: c.schema, type: c.type })));
+  .map(c => ({ id: c.id, text: `${c.type === 'oracle' ? '🟥 Oracle' : '🟦 PG'} · ${c.name}`, schema: c.schema, type: c.type, group: `${serverGroup(c)} · ${typeTitle(c)}` })));
+const source = computed(() => new DataSource({ store: new ArrayStore({ data: items.value, key: 'id' }), group: 'group', paginate: false }));
 
 function emitVal(patch) { emit('update:modelValue', { ...props.modelValue, ...patch }); }
 

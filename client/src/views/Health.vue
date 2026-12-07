@@ -6,9 +6,11 @@
         заполнение табличных пространств, невалидные объекты, отключённые триггеры и ограничения, внешние ключи без индексов, таблицы без первичного ключа,
         зависшие транзакции и «сироты» — строки, ссылающиеся на несуществующие записи там, где связь есть по смыслу (dept_id → dept), а внешнего ключа нет.</p>
       <div class="row"><DbPicker v-model="db" label="База" /></div>
+      <div class="toolbar"><DxCheckBox v-model:value="onlyObjects" text="Проверить только выбранные объекты (связанные добавляются кнопкой «Добавить связанные»)" /></div>
+      <ObjectPicker v-if="onlyObjects" v-model="objects" :conn-id="db.connId" :schema="db.schema" :height="300" />
       <div class="toolbar">
         <DxCheckBox v-model:value="orphans" text="Искать «сирот» (запросы к данным)" />
-        <DxButton text="Проверить" icon="runner" type="default" :disabled="!db.connId || !db.schema" @click="run" />
+        <DxButton text="Проверить" icon="runner" type="default" :disabled="!db.connId || !db.schema || (onlyObjects && !objects.length)" @click="run" />
         <AddToSuite type="health" :params="params" default-title="Аудит здоровья" />
       </div>
     </div>
@@ -39,6 +41,7 @@ import { ref } from 'vue';
 import { DxButton } from 'devextreme-vue/button';
 import { DxCheckBox } from 'devextreme-vue/check-box';
 import { DxDataGrid, DxColumn, DxGrouping, DxSearchPanel } from 'devextreme-vue/data-grid';
+import ObjectPicker from '../components/ObjectPicker.vue';
 import DbPicker from '../components/DbPicker.vue';
 import JobPanel from '../components/JobPanel.vue';
 import AddToSuite from '../components/AddToSuite.vue';
@@ -49,8 +52,9 @@ import { useJobFromRoute } from '../jobroute';
 
 const lp = lastPick();
 const db = ref({ connId: null, schema: '', ...lp.tgt });
+const onlyObjects = ref(false), objects = ref([]);
 const orphans = ref(true), jobId = ref(null), res = ref(null);
-const params = () => (db.value.connId ? { connId: db.value.connId, schema: db.value.schema, orphans: orphans.value } : null);
+const params = () => (db.value.connId ? { connId: db.value.connId, schema: db.value.schema, orphans: orphans.value, objects: onlyObjects.value ? [...objects.value] : undefined } : null);
 async function run() { res.value = null; const j = await safe(() => api.post('/jobs/health', params())); if (j) jobId.value = j.id; }
 useJobFromRoute(['health'], j => { jobId.value = j.id; });
 </script>

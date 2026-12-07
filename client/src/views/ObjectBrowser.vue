@@ -11,7 +11,12 @@
           <template v-for="g in groups" :key="g.type">
             <div class="ghead" @click="collapsed[g.type] = !collapsed[g.type]">{{ collapsed[g.type] ? '▸' : '▾' }} {{ TYPES[g.type] || g.type }} <span class="hint">{{ g.items.length }}</span></div>
             <template v-if="!collapsed[g.type]">
-              <div v-for="o in g.items.slice(0, 500)" :key="o.type + o.name" class="oitem" :class="{ sel: cur && cur.type === o.type && cur.name === o.name }" @click="open(o)">{{ ICONS[o.type] || '•' }} {{ o.name }}</div>
+              <template v-for="pg in g.prefixes" :key="pg.prefix">
+                <div v-if="g.prefixes.length > 1" class="phead" @click="toggle(g.type, pg.prefix)">{{ isOpen(g.type, pg.prefix) ? '▾' : '▸' }} {{ pg.prefix }} <span class="hint">{{ pg.items.length }}</span></div>
+                <template v-if="g.prefixes.length === 1 || isOpen(g.type, pg.prefix)">
+                  <div v-for="o in pg.items.slice(0, 500)" :key="o.type + o.name" class="oitem" :class="{ sel: cur && cur.type === o.type && cur.name === o.name }" @click="open(o)">{{ ICONS[o.type] || '•' }} {{ o.name }}</div>
+                </template>
+              </template>
             </template>
           </template>
           <div v-if="loadingList" class="hint">Загрузка…</div>
@@ -104,6 +109,7 @@
 </template>
 
 <script setup>
+import { typeRank, byPrefix } from '../tree';
 import { computed, reactive, ref, watch } from 'vue';
 import { useRouter, useRoute } from 'vue-router';
 import { DxButton } from 'devextreme-vue/button';
@@ -131,6 +137,10 @@ const where = ref(''), editable = ref(false), gridKey = ref(0), grid = ref(null)
 const isOra = computed(() => connType(db.value.connId) === 'oracle');
 const qualified = computed(() => (cur.value ? `${isOra.value ? db.value.schema.toUpperCase() : `"${db.value.schema}"`}.${isOra.value ? `"${cur.value.name}"` : `"${cur.value.name}"`}` : ''));
 
+const opened = reactive({});
+const toggle = (type, prefix) => { opened[`${type}:${prefix}`] = !opened[`${type}:${prefix}`]; };
+// при поиске по имени группы раскрыты
+const isOpen = (type, prefix) => !!filter.value || !!opened[`${type}:${prefix}`] || (cur.value && cur.value.type === type && cur.value.name.toLowerCase().startsWith(prefix));
 const groups = computed(() => {
   const f = filter.value.toLowerCase();
   const by = new Map();
@@ -140,7 +150,8 @@ const groups = computed(() => {
     if (!by.has(o.type)) by.set(o.type, []);
     by.get(o.type).push(o);
   }
-  return Object.keys(TYPES).filter(t => by.has(t)).map(t => ({ type: t, items: by.get(t).sort((a, b) => a.name.localeCompare(b.name)) }));
+  return Object.keys(TYPES).filter(t => by.has(t)).sort((a, b) => typeRank(a) - typeRank(b))
+    .map(t => ({ type: t, items: by.get(t), prefixes: byPrefix(by.get(t)) }));
 });
 const tabItems = computed(() => {
   if (!cur.value) return [];
@@ -230,7 +241,9 @@ async function copy(t) { await navigator.clipboard.writeText(t || '').catch(() =
 .right { flex: 1; min-width: 0; }
 .olist { margin-top: 6px; height: calc(100vh - 330px); min-height: 300px; overflow: auto; font-size: 13px; }
 .ghead { font-weight: 600; cursor: pointer; padding: 4px 2px; border-bottom: 1px solid #f2f4f7; }
-.oitem { padding: 2px 4px 2px 16px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.phead { cursor: pointer; padding: 2px 4px 2px 12px; color: #344054; }
+.phead:hover { background: #eff8ff; }
+.oitem { padding: 2px 4px 2px 28px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .oitem:hover { background: #eff8ff; }
 .oitem.sel { background: #d1e9ff; }
 .tabbody { padding-top: 10px; }

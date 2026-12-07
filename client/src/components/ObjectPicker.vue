@@ -18,8 +18,10 @@
       <DxSearchPanel :visible="true" :width="300" placeholder="Фильтр по подстроке в имени…" :search-visible-columns-only="true" />
       <DxFilterRow :visible="true" />
       <DxScrolling mode="virtual" />
-      <DxColumn data-field="typeName" caption="Тип" :width="170" />
-      <DxColumn data-field="name" caption="Имя" css-class="mono" />
+      <DxGrouping :auto-expand-all="false" />
+      <DxColumn data-field="typeName" caption="Тип" :group-index="0" :calculate-group-value="typeGroup" />
+      <DxColumn data-field="prefix" caption="Префикс" :group-index="1" :calculate-sort-value="r => (r.prefix === OTHER ? '\uffff' : r.prefix)" />
+      <DxColumn data-field="name" caption="Имя" css-class="mono" sort-order="asc" />
       <DxColumn data-field="links" caption="Связи" :allow-search="false" />
     </DxDataGrid>
     <div v-if="objects.length" class="hint" style="margin-top:4px">
@@ -35,10 +37,11 @@ import { computed, ref, watch } from 'vue';
 import { DxButton } from 'devextreme-vue/button';
 import { DxCheckBox } from 'devextreme-vue/check-box';
 import { DxSelectBox } from 'devextreme-vue/select-box';
-import { DxDataGrid, DxColumn, DxSelection, DxSearchPanel, DxFilterRow, DxScrolling } from 'devextreme-vue/data-grid';
+import { DxDataGrid, DxColumn, DxSelection, DxSearchPanel, DxFilterRow, DxScrolling, DxGrouping } from 'devextreme-vue/data-grid';
 import { api, safe, toast } from '../api';
 import { connType as connTypeOf } from '../store';
 import { relatedKeys, TYPE_NAMES } from '../related';
+import { typeRank, prefixGroups, OTHER } from '../tree';
 
 const props = defineProps({
   connId: String, schema: String,
@@ -57,6 +60,8 @@ const directions = [
   { v: 'dependents', t: 'что зависит от них (дети)' },
   { v: 'both', t: 'в обе стороны' },
 ];
+// номер перед названием задает смысловой порядок типов: таблицы, представления, …, триггеры
+const typeGroup = r => `${typeRank(r.type) + 1}. ${r.typeName}`;
 const connType = computed(() => connTypeOf(props.connId));
 const selectedKeys = computed(() => props.modelValue.map(o => `${o.type}:${o.name}`));
 const visible = computed(() => (onlySelected.value ? objects.value.filter(o => selectedKeys.value.includes(o.key)) : objects.value));
@@ -76,6 +81,11 @@ async function load() {
       return { ...o, key, typeName: TYPE_NAMES[o.type] || o.type, links: out.length ? `→ ${out.slice(0, 5).join(', ')}${out.length > 5 ? ` и ещё ${out.length - 5}` : ''}` : '' };
     });
   deps.value = props.onlyTypes ? r.deps.filter(d => props.onlyTypes.includes(d.from.split(':')[0]) && props.onlyTypes.includes(d.to.split(':')[0])) : r.deps;
+  // префиксы считаются отдельно внутри каждого типа
+  const groups = new Map();
+  for (const o of objects.value) (groups.get(o.type) || groups.set(o.type, []).get(o.type)).push(o.name);
+  const prefix = new Map([...groups].map(([t, names]) => [t, prefixGroups(names)]));
+  objects.value = objects.value.map(o => ({ ...o, prefix: prefix.get(o.type)(o.name) }));
   emit('loaded', objects.value);
 }
 function emitKeys(keys) {

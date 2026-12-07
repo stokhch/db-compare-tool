@@ -176,20 +176,20 @@ function summarize(r) {
 }
 
 // Топ запросов из статистики СУБД — заготовка для набора
-async function topSql(db, schema, limit = 30) {
+async function topSql(db, schema, limit = 30, all = false) {
   if (db.type === 'oracle') {
     const rows = await db.query(`
-      SELECT sql_id, executions, ROUND(elapsed_time / 1000 / GREATEST(executions, 1), 1) AS avg_ms, sql_fulltext
+      SELECT sql_id, executions, ROUND(elapsed_time / 1000 / GREATEST(executions, 1), 1) AS avg_ms, ROUND(elapsed_time / 1000) AS total_ms, sql_fulltext
       FROM v$sql
-      WHERE parsing_schema_name = :s AND command_type = 3 AND executions > 0
+      WHERE parsing_schema_name = :s ${all ? '' : 'AND command_type = 3'} AND executions > 0
         AND sql_text NOT LIKE '%v$%' AND sql_text NOT LIKE '/* SQL Analyze%'
       ORDER BY elapsed_time DESC FETCH FIRST ${Number(limit) || 30} ROWS ONLY`, { s: schema });
-    return rows.map(r => ({ id: r.sql_id, executions: Number(r.executions), avgMs: Number(r.avg_ms), sql: String(r.sql_fulltext), hasBinds: /:\w+/.test(String(r.sql_fulltext)) }));
+    return rows.map(r => ({ id: r.sql_id, executions: Number(r.executions), avgMs: Number(r.avg_ms), totalMs: Number(r.total_ms), sql: String(r.sql_fulltext), hasBinds: /:\w+/.test(String(r.sql_fulltext)) }));
   }
   const rows = await db.query(`
-    SELECT queryid::text AS id, calls, round(mean_exec_time::numeric, 1) AS avg_ms, query
-    FROM pg_stat_statements WHERE query ~* '^\\s*(select|with)' ORDER BY total_exec_time DESC LIMIT ${Number(limit) || 30}`);
-  return rows.map(r => ({ id: r.id, executions: Number(r.calls), avgMs: Number(r.avg_ms), sql: r.query, hasBinds: /\$\d/.test(r.query) }));
+    SELECT queryid::text AS id, calls, round(mean_exec_time::numeric, 1) AS avg_ms, round(total_exec_time::numeric) AS total_ms, query
+    FROM pg_stat_statements ${all ? '' : "WHERE query ~* '^\\\\s*(select|with)'"} ORDER BY total_exec_time DESC LIMIT ${Number(limit) || 30}`);
+  return rows.map(r => ({ id: r.id, executions: Number(r.calls), avgMs: Number(r.avg_ms), totalMs: Number(r.total_ms), sql: r.query, hasBinds: /\$\d/.test(r.query) }));
 }
 
 module.exports = { runQueryCompare, topSql, compareResults, makeGenericNorm };

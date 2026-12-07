@@ -61,6 +61,25 @@
       </div>
     </div>
 
+    <!-- ===== Тяжёлые запросы ===== -->
+    <div v-show="tab === 3">
+      <div class="panel">
+        <p class="hint" style="margin-top:0">Накопленная статистика: какие запросы заняли у базы больше всего времени. Смотрите «Всего, с» (суммарная нагрузка) и «Среднее, мс» (что тормозит у пользователя).
+          То, что подвешивает базу прямо сейчас, видно на вкладке «Активность и блокировки».
+          Oracle берёт данные из V$SQL (нужно право на чтение), PostgreSQL — из расширения pg_stat_statements.</p>
+        <div class="row"><DbPicker v-model="heavy" label="База (схема нужна для Oracle)" /></div>
+        <div class="toolbar"><DxButton text="Показать" icon="chart" type="default" :disabled="!heavy.connId" @click="loadHeavy" /></div>
+        <div v-if="heavyErr" class="error" style="white-space:pre-wrap">{{ heavyErr }}</div>
+        <DxDataGrid v-if="heavyRows" :data-source="heavyRows" :show-borders="true" :word-wrap-enabled="true" no-data-text="Статистики по запросам нет">
+          <DxSearchPanel :visible="true" /><DxPaging :page-size="20" />
+          <DxColumn data-field="totalMs" caption="Всего, с" :width="100" :calculate-cell-value="r => Math.round(r.totalMs / 100) / 10" sort-order="desc" />
+          <DxColumn data-field="avgMs" caption="Среднее, мс" :width="120" />
+          <DxColumn data-field="executions" caption="Запусков" :width="100" />
+          <DxColumn data-field="sql" caption="Запрос" css-class="mono" />
+        </DxDataGrid>
+      </div>
+    </div>
+
     <!-- ===== Активность ===== -->
     <div v-show="tab === 2">
       <div class="panel">
@@ -121,7 +140,7 @@ import { api, safe, toast } from '../api';
 import { lastPick } from '../store';
 import { useJobFromRoute } from '../jobroute';
 
-const tabs = [{ text: 'Сравнение планов' }, { text: 'Индексы' }, { text: 'Активность и блокировки' }];
+const tabs = [{ text: 'Сравнение планов' }, { text: 'Индексы' }, { text: 'Активность и блокировки' }, { text: 'Тяжёлые запросы' }];
 const tab = ref(0);
 const lp = lastPick();
 const src = ref({ connId: null, schema: '', ...lp.src }), tgt = ref({ connId: null, schema: '', ...lp.tgt });
@@ -137,6 +156,18 @@ function loadSet(e) { const s = sets.value.find(x => x.id === e.value); if (s) q
 async function loadTop() {
   const r = await safe(() => api.get(`/connections/${src.value.connId}/topsql?schema=${encodeURIComponent(src.value.schema || '')}`));
   if (r && r.length) { queries.value = r.filter(x => !x.hasBinds).slice(0, 15).map((x, i) => ({ title: `Топ ${i + 1}: ${x.avgMs} мс × ${x.executions}`, sourceSql: x.sql, targetSql: '' })); toast(`Загружено запросов без параметров: ${queries.value.length}`); }
+}
+
+// тяжёлые запросы
+const heavy = ref({ connId: null, schema: '', ...lp.tgt }), heavyRows = ref(null), heavyErr = ref('');
+async function loadHeavy() {
+  heavyRows.value = null; heavyErr.value = '';
+  try { heavyRows.value = await api.get(`/connections/${heavy.value.connId}/topsql?all=1&limit=100&schema=${encodeURIComponent(heavy.value.schema || '')}`); }
+  catch (e) {
+    heavyErr.value = /pg_stat_statements/.test(e.message)
+      ? `${e.message}\n\nВключите расширение: shared_preload_libraries = 'pg_stat_statements' в postgresql.conf, перезапуск сервера, затем CREATE EXTENSION pg_stat_statements.`
+      : e.message;
+  }
 }
 
 // индексы

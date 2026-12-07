@@ -6,6 +6,7 @@ const path = require('path');
 const crypto = require('crypto');
 const { DATA_DIR } = require('./store');
 const { explain } = require('./errhint');
+const { logCompare } = require('./comparelog');
 
 const JOBS_DIR = path.join(DATA_DIR, 'jobs');
 const jobs = new Map();
@@ -58,6 +59,7 @@ function createJob(type, title, params, runner) {
     } finally {
       job.finishedAt = new Date().toISOString();
       persist(job);
+      try { logCompare(job); } catch (e) { console.error('Не удалось записать журнал сравнения', e); }
     }
   });
   return publicJob(job);

@@ -41,7 +41,7 @@ app.post('/api/connections/test', h(async req => {
 }));
 app.get('/api/connections/:id/schemas', h(req => withDb(req.params.id, db => db.schemas())));
 app.get('/api/connections/:id/objects', h(req => withDb(req.params.id, db => listObjects(db, req.query.schema || db.defaultSchema))));
-app.get('/api/connections/:id/topsql', h(req => withDb(req.params.id, db => topSql(db, req.query.schema || db.defaultSchema, req.query.limit))));
+app.get('/api/connections/:id/topsql', h(req => withDb(req.params.id, db => topSql(db, req.query.schema || db.defaultSchema, req.query.limit, req.query.all === '1'))));
 app.get('/api/connections/:id/procedures', h(req => withDb(req.params.id, db => listProcedures(db, req.query.schema || db.defaultSchema))));
 app.post('/api/calc/template', h(req => buildTemplate(req.body)));
 app.get('/api/connections/:id/tables', h(req => withDb(req.params.id, db => listTables(db, req.query.schema || db.defaultSchema))));
@@ -219,6 +219,12 @@ app.get('/api/fs/list', h(req => {
   const parent = path.dirname(dir) !== dir ? path.dirname(dir) : (process.platform === 'win32' ? '' : null);
   return { path: dir, parent, entries };
 }));
+app.get('/api/compare-log', h(() => require('./lib/comparelog').listLogs()));
+app.get('/api/compare-log/:name', (req, res) => {
+  const f = path.join(require('./lib/comparelog').LOG_DIR, path.basename(req.params.name));
+  if (!fs.existsSync(f)) return res.status(404).send('Нет файла');
+  res.download(f);
+});
 app.get('/api/dumps', h(() => listDumps()));
 app.get('/api/dumps/:name', (req, res) => {
   const f = path.join(DUMPS, path.basename(req.params.name));
