@@ -7,13 +7,20 @@
         <DbPicker v-model="db" label="База" />
         <DxTextBox v-model:value="filter" mode="search" placeholder="Фильтр по имени" value-change-event="input" style="margin:6px 0" />
         <DxSelectBox v-model:value="typeFilter" :items="typeItems" value-expr="v" display-expr="t" />
+        <div class="treebar">
+          <a href="#" title="Раскрыть только буквы: видны типы и группы" @click.prevent="expandLetters">развернуть буквы</a>
+          <a href="#" title="Раскрыть всё до объектов" @click.prevent="setAll(true)">всё</a>
+          <a href="#" @click.prevent="setAll(false)">свернуть всё</a>
+        </div>
         <div class="olist">
           <template v-for="l in letters" :key="l.letter">
-            <div class="ghead" @click="toggle(l.letter)">{{ isOpen(l.letter) ? '▾' : '▸' }} {{ l.letter }} <span class="hint">{{ l.count }}</span></div>
+            <div class="ghead" @click="toggle(l.letter)">{{ isOpen(l.letter) ? '▾' : '▸' }} {{ l.letter }} <span class="hint">{{ l.count }}</span>
+              <span class="lvl"><a title="Развернуть всё под буквой" @click.stop="setLetter(l, true)">⊞</a><a title="Свернуть всё под буквой" @click.stop="setLetter(l, false)">⊟</a></span></div>
             <template v-if="isOpen(l.letter)">
               <template v-for="g in l.types" :key="g.type">
-                <div class="thead">{{ TYPES[g.type] || g.type }} <span class="hint">{{ g.count }}</span></div>
-                <template v-for="pg in g.prefixes" :key="pg.prefix">
+                <div class="thead" @click="toggle(typeKey(l, g), true)">{{ isOpen(typeKey(l, g), true) ? '▾' : '▸' }} {{ TYPES[g.type] || g.type }} <span class="hint">{{ g.count }}</span>
+                  <span v-if="g.prefixes[0].prefix" class="lvl"><a title="Развернуть все группы" @click.stop="setType(l, g, true)">⊞</a><a title="Свернуть все группы" @click.stop="setType(l, g, false)">⊟</a></span></div>
+                <template v-for="pg in (isOpen(typeKey(l, g), true) ? g.prefixes : [])" :key="pg.prefix">
                   <div v-if="pg.prefix" class="phead" @click="toggle(`${g.type}:${pg.prefix}`)">{{ isOpen(`${g.type}:${pg.prefix}`) ? '▾' : '▸' }} {{ pg.prefix }} <span class="hint">{{ pg.items.length }}</span></div>
                   <template v-if="!pg.prefix || isOpen(`${g.type}:${pg.prefix}`)">
                     <div v-for="o in pg.items.slice(0, 500)" :key="o.type + o.name" class="oitem" :class="{ sel: cur && cur.type === o.type && cur.name === o.name }" :title="o.name" @click="open(o)">{{ ICONS[o.type] || '•' }} {{ o.name }}</div>
@@ -143,10 +150,23 @@ const qualified = computed(() => (cur.value ? `${isOra.value ? db.value.schema.t
 // Дерево: буква → тип → объекты; большие списки внутри буквы делятся по префиксам
 const SPLIT = 15;
 const opened = reactive({});
-const searching = () => !!filter.value;
-// при поиске всё найденное раскрыто, пока пользователь сам не свернёт
-const isOpen = key => opened[key] ?? searching();
-const toggle = key => { opened[key] = !isOpen(key); };
+// без явного выбора пользователя: типы раскрыты, буквы и группы свёрнуты (при поиске раскрыто всё найденное)
+const isOpen = (key, byDefault = false) => opened[key] ?? (!!filter.value || byDefault);
+const toggle = (key, byDefault = false) => { opened[key] = !isOpen(key, byDefault); };
+const typeKey = (l, g) => `${l.letter}/${g.type}`;
+const prefixKey = (g, pg) => `${g.type}:${pg.prefix}`;
+function setType(l, g, value) {
+  if (value) opened[typeKey(l, g)] = true;
+  for (const pg of g.prefixes) if (pg.prefix) opened[prefixKey(g, pg)] = value;
+}
+function setLetter(l, value) {
+  opened[l.letter] = value;
+  for (const g of l.types) { opened[typeKey(l, g)] = true; setType(l, g, value); }
+}
+const setAll = value => { for (const l of letters.value) setLetter(l, value); };
+function expandLetters() {
+  for (const l of letters.value) { setLetter(l, false); opened[l.letter] = true; }
+}
 watch(filter, () => { for (const k of Object.keys(opened)) delete opened[k]; });
 const letterOf = name => (name[0] || '?').toUpperCase();
 const letters = computed(() => {
@@ -257,9 +277,14 @@ async function copy(t) { await navigator.clipboard.writeText(t || '').catch(() =
 <style scoped>
 .left { width: 300px; flex: none; }
 .right { flex: 1; min-width: 0; }
-.olist { margin-top: 6px; height: calc(100vh - 330px); min-height: 360px; overflow: auto; font-size: 13px; }
+.olist { margin-top: 6px; height: calc(100vh - 355px); min-height: 360px; overflow: auto; font-size: 13px; }
 .ghead { font-weight: 600; cursor: pointer; padding: 1px 2px; line-height: 18px; border-bottom: 1px solid #f2f4f7; }
-.thead { padding: 2px 4px 0 12px; font-size: 12px; color: #667085; }
+.thead { padding: 2px 4px 0 12px; font-size: 12px; color: #667085; cursor: pointer; }
+.thead:hover, .ghead:hover { background: #eff8ff; }
+.lvl { float: right; font-weight: 400; color: #98a2b3; }
+.lvl a { padding: 0 3px; cursor: pointer; }
+.lvl a:hover { color: #2e75d6; }
+.treebar { display: flex; gap: 12px; margin-top: 6px; font-size: 12px; }
 .phead { cursor: pointer; padding: 1px 4px 1px 18px; color: #344054; }
 .phead:hover { background: #eff8ff; }
 .oitem { padding: 2px 4px 2px 28px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
