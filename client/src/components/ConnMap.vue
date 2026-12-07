@@ -1,6 +1,6 @@
 <template>
   <!-- Карта подключений: четыре группы → базы данных → схемы -->
-  <div class="map">
+  <div class="map" :class="{ picking: pick }">
     <div v-for="g in groups" :key="g.key" class="column">
       <div class="top" :class="[g.type, { empty: !g.databases.length }]">
         <b>{{ g.title }}</b>
@@ -15,9 +15,9 @@
           <div v-if="errors[d.key]" class="error small">{{ errors[d.key] }}</div>
           <ul class="tree">
             <li v-for="s in d.schemas" :key="s.name">
-              <div class="node schema" :class="{ other: !s.conns.length }" :title="s.conns.length ? 'Изменить подключение' : 'Схема есть на сервере, отдельного подключения нет'"
-                @click="s.conns.length && editConnection(s.conns[0])">
-                <b>{{ s.name }}</b><span v-for="c in s.conns" :key="c.id">{{ c.user }}</span>
+              <div class="node schema" :class="{ other: !s.conns.length && !pick, sel: pick && s.conns.some(c => c.id === selected) && (!selectedSchema || selectedSchema === s.name) }" :title="pick ? 'Выбрать' : s.conns.length ? 'Изменить подключение' : 'Схема есть на сервере, отдельного подключения нет'"
+                @click="click(d, s)">
+                <b>{{ s.name }}</b><span v-for="c in s.conns" :key="c.id" :class="{ who: pick && c.id === selected }" @click.stop="click(d, s, c)">{{ c.user }}</span>
               </div>
             </li>
           </ul>
@@ -34,6 +34,17 @@ import { api } from '../api';
 import { connections, editConnection } from '../store';
 import { byName } from '../tree';
 
+const props = defineProps({
+  pick: Boolean,                       // выбор базы вместо редактирования
+  selected: String,                    // id выбранного подключения
+  selectedSchema: String,
+  only: { type: String, default: '' }, // 'oracle' | 'postgres'
+});
+const emit = defineEmits(['pick']);
+function click(d, s, c = s.conns[0]) {
+  if (props.pick) emit('pick', c || d.conns[0], s.name);
+  else if (c) editConnection(c);
+}
 const GROUPS = [
   { key: 'dev-oracle', title: 'DEV · Oracle', type: 'oracle', local: false },
   { key: 'dev-postgres', title: 'DEV · PostgreSQL', type: 'postgres', local: false },
@@ -43,7 +54,7 @@ const GROUPS = [
 const isLocal = c => /^(localhost|127\.0\.0\.1|::1)$/i.test(c.host);
 const loaded = reactive({}), loading = reactive({}), errors = reactive({});
 
-const groups = computed(() => GROUPS.map(g => {
+const groups = computed(() => GROUPS.filter(g => !props.only || g.type === props.only).map(g => {
   const list = connections.value.filter(c => c.type === g.type && isLocal(c) === g.local);
   const dbs = new Map();
   for (const c of list) {
@@ -73,6 +84,9 @@ async function loadSchemas(d) {
 </script>
 
 <style scoped>
+.node.schema.sel { background: #d1e9ff; border-color: #2e75d6; }
+.node span.who { color: #1d4ed8; font-weight: 600; }
+.map.picking { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; font-size: 13px; }
 .map { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; margin-bottom: 14px; align-items: start; }
 .top { border: 1px solid #d0d5dd; border-top: 4px solid #2e75d6; border-radius: 8px; background: #fff; padding: 10px 12px; display: flex; flex-direction: column; }
 .top.oracle { border-top-color: #d64541; }

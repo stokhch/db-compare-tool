@@ -45,7 +45,7 @@
         <DxButton text="Показать журнал" icon="bulletlist" styling-mode="outlined" :disabled="!db.connId" @click="loadJournal" />
         <DxButton text="Скрипт установки" icon="code" styling-mode="text" :disabled="!db.connId" @click="showSql" />
         <DxButton text="Установить в базу" icon="add" styling-mode="text" :disabled="!db.connId" @click="install" /></div>
-      <pre v-if="journalSql" class="cmd" style="max-height:260px;overflow:auto">{{ journalSql }}</pre>
+      <CodeView v-if="journalSql" :code="journalSql" :dialect="connType(db.connId)" name="ddl_journal" />
       <div v-if="journal && journal.notInstalled" class="warning">Журнал DDL в этой базе не установлен.</div>
       <DxDataGrid v-else-if="journal" :data-source="journal" :show-borders="true" :word-wrap-enabled="true">
         <DxPaging :page-size="30" /><DxSearchPanel :visible="true" />
@@ -62,6 +62,7 @@ import { DxButton } from 'devextreme-vue/button';
 import { DxTextBox } from 'devextreme-vue/text-box';
 import { DxDataGrid, DxColumn, DxSelection, DxGrouping, DxPaging, DxSearchPanel } from 'devextreme-vue/data-grid';
 import { confirm } from 'devextreme/ui/dialog';
+import CodeView from '../components/CodeView.vue';
 import DbPicker from '../components/DbPicker.vue';
 import JobPanel from '../components/JobPanel.vue';
 import AddToSuite from '../components/AddToSuite.vue';

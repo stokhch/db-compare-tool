@@ -4,7 +4,7 @@
     <div class="row" style="align-items:flex-start">
       <!-- список объектов -->
       <div class="panel left">
-        <DbPicker v-model="db" label="База" />
+        <DbPicker v-model="db" label="База" auto-close />
         <DxTextBox v-model:value="filter" mode="search" placeholder="Фильтр по имени" value-change-event="input" style="margin:6px 0" />
         <DxSelectBox v-model:value="typeFilter" :items="typeItems" value-expr="v" display-expr="t" />
         <div class="treebar">
@@ -94,12 +94,8 @@
                 <div v-for="d in det.usedBy" :key="d.object" class="dep" @dblclick="openRef(d.object)">{{ ICONS[d.object.split(':')[0]] }} {{ d.object.split(':').slice(1).join(':') }} <span class="hint">{{ d.kind }}</span></div>
                 <div v-if="!det.usedBy.length" class="hint">нигде (по данным словаря)</div></div>
             </div>
-            <template v-if="tab === 'source' || tab === 'ddl'">
-              <div class="toolbar"><DxButton text="Копировать" icon="copy" styling-mode="text" @click="copy(tab === 'ddl' ? det.ddl : det.source)" />
-                <DxButton text="Открыть в SQL-консоли" icon="activefolder" styling-mode="text" @click="toConsole(tab === 'ddl' ? det.ddl : det.source)" /></div>
-              <pre class="code"><template v-for="(l, i) in lines(tab === 'ddl' ? det.ddl : det.source)" :key="i"><span class="ln">{{ String(i + 1).padStart(4) }}</span><span :class="{ errline: errLines.has(i + 1) && tab === 'source' }">{{ l }}</span>
-</template></pre>
-            </template>
+            <CodeView v-if="tab === 'source' || tab === 'ddl'" :code="tab === 'ddl' ? det.ddl : det.source" :dialect="isOra ? 'oracle' : 'postgres'"
+              :name="`${db.schema}.${cur.name}`" :err-lines="tab === 'source' ? errLines : null" />
             <template v-if="tab === 'errors'">
               <div v-if="det.errorsNote" class="hint">{{ det.errorsNote }}</div>
               <div v-else-if="!det.errors || !det.errors.length" class="ok">Ошибок компиляции нет</div>
@@ -130,6 +126,7 @@ import { DxTextBox } from 'devextreme-vue/text-box';
 import { DxDataGrid, DxColumn, DxEditing, DxPaging, DxPager } from 'devextreme-vue/data-grid';
 import CustomStore from 'devextreme/data/custom_store';
 import notify from 'devextreme/ui/notify';
+import CodeView from '../components/CodeView.vue';
 import DbPicker from '../components/DbPicker.vue';
 import { api, safe, toast } from '../api';
 import { lastPick, connType } from '../store';
@@ -293,8 +290,5 @@ async function copy(t) { await navigator.clipboard.writeText(t || '').catch(() =
 .tabbody { padding-top: 10px; }
 .dep { padding: 3px 4px; cursor: pointer; }
 .dep:hover { background: #eff8ff; }
-.code { background: #f9fafb; border: 1px solid #e4e7ec; border-radius: 4px; padding: 8px; font-size: 12.5px; max-height: 600px; overflow: auto; }
-.ln { color: #98a2b3; user-select: none; margin-right: 10px; }
-.errline { background: #fee4e2; }
 .kv td { padding: 4px 12px 4px 0; border-bottom: 1px solid #f2f4f7; }
 </style>

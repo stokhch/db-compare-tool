@@ -84,7 +84,7 @@
     <div v-show="tab === 2">
       <div class="panel">
         <div class="toolbar">
-          <div class="field" style="width:320px;margin:0"><label>База</label><ConnSelect v-model="act.connId" /></div>
+          <div class="field" style="flex:1;margin:0"><label>База</label><ConnSelect v-model="act.connId" auto-close /></div>
           <DxCheckBox v-model:value="act.auto" text="Обновлять каждые 5 с" />
           <DxCheckBox v-model:value="act.onlyActive" text="Только активные и блокировки" />
           <DxButton text="Обновить" icon="refresh" styling-mode="outlined" :disabled="!act.connId" @click="loadAct" />
