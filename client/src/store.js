@@ -12,6 +12,10 @@ export async function loadConnections() {
 // Дерево подключений: сервер → СУБД
 export const serverGroup = c => (/^(localhost|127\.0\.0\.1|::1)$/i.test(c.host) ? 'Этот компьютер' : c.host || 'без адреса');
 export const typeTitle = c => (c.type === 'oracle' ? 'Oracle' : 'PostgreSQL');
+// запрос на открытие окна редактирования (ConnEditor в App.vue)
+export const editRequest = ref(null);
+export const editConnection = (row, duplicate = false) => { editRequest.value = { row, duplicate }; };
+export const connById = id => connections.value.find(c => c.id === id);
 export const connName = id => (connections.value.find(c => c.id === id) || {}).name || '';
 export const connType = id => (connections.value.find(c => c.id === id) || {}).type || '';
 

@@ -34,11 +34,13 @@
         <keep-alive><component :is="Component" /></keep-alive>
       </router-view>
     </main>
+    <ConnEditor />
   </div>
 </template>
 
 <script setup>
 import { onMounted, onUnmounted } from 'vue';
+import ConnEditor from './components/ConnEditor.vue';
 import { api } from './api';
 import { loadConnections, runningJobs } from './store';
 

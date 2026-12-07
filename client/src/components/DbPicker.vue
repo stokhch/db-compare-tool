@@ -2,8 +2,11 @@
   <div class="col">
     <div class="field">
       <label>{{ label }} — подключение</label>
-      <DxSelectBox :data-source="source" :grouped="true" display-expr="text" value-expr="id" :value="modelValue.connId"
-        placeholder="Выберите базу…" :search-enabled="true" @value-changed="onConn" />
+      <div class="withbtn">
+        <DxSelectBox :data-source="source" :grouped="true" display-expr="text" value-expr="id" :value="modelValue.connId"
+          placeholder="Выберите базу…" :search-enabled="true" @value-changed="onConn" />
+        <DxButton icon="edit" styling-mode="outlined" hint="Изменить подключение и пароль" :disabled="!modelValue.connId" @click="editConnection(connById(modelValue.connId))" />
+      </div>
     </div>
     <div class="field">
       <label>{{ label }} — схема</label>
@@ -16,11 +19,12 @@
 
 <script setup>
 import { computed, ref, watch } from 'vue';
+import { DxButton } from 'devextreme-vue/button';
 import { DxSelectBox } from 'devextreme-vue/select-box';
 import { api, safe } from '../api';
 import DataSource from 'devextreme/data/data_source';
 import ArrayStore from 'devextreme/data/array_store';
-import { connections, serverGroup, typeTitle } from '../store';
+import { connections, serverGroup, typeTitle, editConnection, connById } from '../store';
 
 const props = defineProps({
   modelValue: { type: Object, required: true },

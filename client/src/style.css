@@ -32,3 +32,5 @@ pre.cmd { background: #f2f4f7; padding: 8px 10px; border-radius: 6px; white-spac
 
 .navgroup { color: #98a2b3; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; padding: 12px 16px 4px; }
 .sidebar { overflow-y: auto; height: 100vh; position: sticky; top: 0; }
+.withbtn { display: flex; gap: 6px; align-items: center; }
+.withbtn > :first-child { flex: 1; min-width: 0; }
