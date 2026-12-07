@@ -1,5 +1,6 @@
 'use strict';
-// Журнал анализов базы: по одному файлу Markdown на анализ в data/analysis.
+// Журнал анализов базы: по одному файлу на анализ в data/analysis.
+// Markdown дополняется записями из интерфейса, HTML (готовый отчёт) только показывается.
 const fs = require('fs');
 const path = require('path');
 const { DATA_DIR } = require('./store');
@@ -11,15 +12,16 @@ const time = d => `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear(
 
 function fileOf(name) {
   const f = path.join(DIR, path.basename(String(name)));
-  if (!/\.md$/.test(f) || !fs.existsSync(f)) throw new Error('Анализ не найден');
+  if (!/\.(md|html)$/.test(f) || !fs.existsSync(f)) throw new Error('Анализ не найден');
   return f;
 }
 
 function listAnalyses() {
   if (!fs.existsSync(DIR)) return [];
-  return fs.readdirSync(DIR).filter(f => f.endsWith('.md')).map(name => {
+  return fs.readdirSync(DIR).filter(f => /\.(md|html)$/.test(f)).map(name => {
     const f = path.join(DIR, name);
-    const first = fs.readFileSync(f, 'utf8').split('\n')[0];
+    const text = fs.readFileSync(f, 'utf8');
+    const first = name.endsWith('.html') ? (text.match(/<title>([^<]*)<\/title>/i) || [])[1] || '' : text.split('\n')[0];
     return { name, title: first.replace(/^#\s*/, '').trim() || name, changedAt: fs.statSync(f).mtime.toISOString() };
   }).sort((a, b) => b.name.localeCompare(a.name));
 }
@@ -39,6 +41,7 @@ function createAnalysis(title, now = new Date()) {
 
 /** Дописывает запись с отметкой времени; ранее записанное не меняется. */
 function appendAnalysis(name, text, now = new Date()) {
+  if (String(name).endsWith('.html')) throw new Error('HTML-отчёт не дописывается');
   const body = String(text || '').trim();
   if (!body) throw new Error('Пустая запись');
   fs.appendFileSync(fileOf(name), `\n---\n\n**${time(now)}**\n\n${body}\n`, 'utf8');

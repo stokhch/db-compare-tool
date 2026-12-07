@@ -35,6 +35,9 @@ assert(/^\d{4}-\d\d-\d\d_Тяжёлые-запросы-dev\.md$/.test(made.name)
 assert(analysis.appendAnalysis(made.name, 'вывод').text.includes('вывод'));
 assert.strictEqual(analysis.listAnalyses()[0].title, 'Тяжёлые запросы / dev');
 assert.throws(() => analysis.readAnalysis('../connections.json'));
+fs.writeFileSync(path.join(analysis.DIR, '2000-01-01_report.html'), '<html><title>Отчёт</title></html>');
+assert.strictEqual(analysis.listAnalyses().find(x => x.name.endsWith('.html')).title, 'Отчёт');
+assert.throws(() => analysis.appendAnalysis('2000-01-01_report.html', 'x'));
 console.log('OK: журнал анализов');
 
 import('../client/src/tree.js').then(({ byPrefix }) => {

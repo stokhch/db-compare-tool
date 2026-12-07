@@ -17,11 +17,12 @@
         <template v-else>
           <div class="toolbar">
             <DxButton text="Обновить" icon="refresh" styling-mode="text" @click="open(cur.name)" />
-            <a :href="`/api/analysis/${encodeURIComponent(cur.name)}/download`">скачать .md</a>
+            <a :href="`/api/analysis/${encodeURIComponent(cur.name)}/download`">скачать файл</a>
           </div>
-          <div class="md" v-html="html" />
-          <textarea v-model="note" placeholder="Новая запись: наблюдение, запрос, вывод. SQL оформляйте блоком ```sql … ```" />
-          <DxButton text="Добавить запись" icon="save" type="default" :disabled="!note.trim()" @click="append" />
+          <iframe v-if="isHtml" class="report" sandbox="" :srcdoc="cur.text" title="Отчёт" />
+          <div v-else class="md" v-html="html" />
+          <textarea v-if="!isHtml" v-model="note" placeholder="Новая запись: наблюдение, запрос, вывод. SQL оформляйте блоком ```sql … ```" />
+          <DxButton v-if="!isHtml" text="Добавить запись" icon="save" type="default" :disabled="!note.trim()" @click="append" />
         </template>
       </div>
     </div>
@@ -36,7 +37,8 @@ import { api, safe } from '../api';
 import { renderMarkdown } from '../markdown';
 
 const list = ref([]), cur = ref(null), title = ref(''), note = ref('');
-const html = computed(() => (cur.value ? renderMarkdown(cur.value.text) : ''));
+const isHtml = computed(() => !!cur.value && cur.value.name.endsWith('.html'));
+const html = computed(() => (cur.value && !isHtml.value ? renderMarkdown(cur.value.text) : ''));
 async function load() { list.value = (await safe(() => api.get('/analysis'))) || []; }
 async function open(name) { const r = await safe(() => api.get(`/analysis/${encodeURIComponent(name)}`)); if (r) cur.value = r; }
 async function create() {
@@ -61,5 +63,6 @@ onActivated(async () => { await load(); if (cur.value) open(cur.value.name); });
 .md :deep(td), .md :deep(th) { border: 1px solid #e4e7ec; padding: 3px 8px; text-align: left; }
 .md :deep(pre) { background: #f9fafb; border: 1px solid #e4e7ec; border-radius: 4px; padding: 8px; overflow: auto; font-size: 12.5px; }
 .md { overflow-x: auto; margin-bottom: 12px; }
+.report { width: 100%; height: calc(100vh - 190px); min-height: 400px; border: 1px solid #e4e7ec; border-radius: 4px; }
 textarea { display: block; width: 100%; box-sizing: border-box; height: 90px; margin-bottom: 8px; font-family: inherit; padding: 8px; border: 1px solid #d0d5dd; border-radius: 4px; resize: vertical; }
 </style>
