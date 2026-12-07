@@ -38,7 +38,7 @@ jobs:
           npm ci --omit=dev
           cp -r server node_modules docs package.json package-lock.json README.md start.bat "$out/"
           cp -r client/dist "$out/client/"
-          cp "$(node -p 'process.execPath.replace(/\/g, "/")')" "$out/node/node.exe"
+          cp "$(cygpath -u "$(node -p process.execPath)")" "$out/node/node.exe"
           (cd dist && 7z a -tzip ../db-compare-windows-x64.zip db-compare >/dev/null)
 
       - name: Smoke test of the package
