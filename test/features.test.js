@@ -22,6 +22,13 @@ for (const o of ['clients', 'transaction ID', 'orders_old']) assert(!has(o), o);
 assert(objectFilter([])('anything') && objectFilter()('x'));
 console.log('OK: отбор объектов аудита');
 
+const { exportPlan } = require('../server/copy/dpexport');
+const plan = exportPlan({ content: 'schema' }, { user: 'pto2', schema: '' }, new Date(2026, 0, 2, 3, 4, 5));
+assert.strictEqual(plan.file, 'PTO2_20260102030405_%U.dmp');
+assert(plan.block.includes("operation => 'EXPORT'") && plan.block.includes("'INCLUDE_ROWS', 0") && !plan.block.includes('TABLE_EXISTS_ACTION'), plan.block);
+assert(exportPlan({ schemas: ['a', 'b'], content: 'data' }, { user: 'x' }).block.includes('TABLE/TABLE_DATA'));
+console.log('OK: задание экспорта Data Pump');
+
 import('../client/src/tree.js').then(({ byPrefix }) => {
   const g = byPrefix(['tr_pok', 'xt_b10', 'xt_b2', 'tr_razd', 'users', 'solo_x'].map(name => ({ name })));
   assert.deepStrictEqual(g.map(x => [x.prefix, x.items.map(o => o.name)]),

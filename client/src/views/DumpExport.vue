@@ -11,15 +11,17 @@
           </div>
         </div>
       </div>
-      <div v-if="isOra">
-        <p class="hint">Для Oracle приложение не запускает выгрузку, а готовит команду Data Pump. Файл появится в каталоге DATA_PUMP_DIR на сервере базы. Пароль expdp спросит сам.</p>
-        <pre class="cmd">{{ command }}</pre>
-      </div>
-      <div v-else class="toolbar">
+      <p v-if="isOra" class="hint">Экспорт Data Pump выполняет сам сервер базы: файлы и журнал появятся в его каталоге DATA_PUMP_DIR, на этот компьютер они не копируются.</p>
+      <div class="toolbar">
         <DxButton text="Снять дамп" icon="export" type="default" :disabled="!connId" @click="run" />
       </div>
+      <div v-if="done" class="ok">Готово: {{ done.file }} в папке {{ done.folder }} на сервере базы, журнал {{ done.log }}</div>
+      <details v-if="isOra">
+        <summary class="hint">Команда expdp для запуска вручную (пароль она спросит сама)</summary>
+        <pre class="cmd">{{ command }}</pre>
+      </details>
     </div>
-    <JobPanel v-if="jobId" :job-id="jobId" :report="false" @done="loadDumps" />
+    <JobPanel v-if="jobId" :job-id="jobId" :report="false" @done="onDone" />
     <div class="panel">
       <h3 style="margin-top:0">Файлы дампов PostgreSQL</h3>
       <DxDataGrid :data-source="dumps" :show-borders="true" no-data-text="Дампов нет">
@@ -57,12 +59,20 @@ const command = computed(() => {
   return `expdp ${c.user.split(' ')[0]}@"${dsn}" schemas=${names.join(',')} directory=DATA_PUMP_DIR dumpfile=${file}_%U.dmp logfile=${file}_exp.log${part}`;
 });
 async function loadSchemas(id) {
-  picked.value = [];
+  picked.value = []; done.value = null; jobId.value = null;
   schemas.value = id ? (await safe(() => api.get(`/connections/${id}/schemas`))) || [] : [];
 }
 async function loadDumps() { dumps.value = (await safe(() => api.get('/dumps'))) || []; }
+const done = ref(null);
+function onDone(j) {
+  done.value = j.type === 'datapump-export' && j.status === 'done' ? j.result.summary : null;
+  loadDumps();
+}
 async function run() {
-  const j = await safe(() => api.post('/jobs/pgdump', { mode: 'dump_only', sourceId: connId.value, schemas: [...picked.value], content: content.value }));
+  done.value = null;
+  const j = await safe(() => (isOra.value
+    ? api.post('/jobs/datapump-export', { connId: connId.value, schemas: [...picked.value], content: content.value })
+    : api.post('/jobs/pgdump', { mode: 'dump_only', sourceId: connId.value, schemas: [...picked.value], content: content.value })));
   if (j) jobId.value = j.id;
 }
 onActivated(loadDumps);
