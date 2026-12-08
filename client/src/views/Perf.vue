@@ -48,7 +48,7 @@
           <div class="card"><div class="v">{{ idx.summary.duplicates }}</div><div class="l">дублей</div></div>
           <div class="card"><div class="v">{{ idx.summary.unused }}</div><div class="l">не используются</div></div>
           <div class="card"><div class="v" :class="idx.summary.invalid ? 'error' : 'ok'">{{ idx.summary.invalid }}</div><div class="l">недействительных</div></div>
-          <div class="card"><div class="v">{{ idx.summary.noPk }}</div><div class="l">таблиц без PK</div></div>
+          <div class="card"><div class="v">{{ idx.summary.noPk }}</div><div class="l">таблиц без ключа</div></div>
         </div>
         <SqlScript :items="idx.advices" />
         <DxDataGrid :data-source="idx.advices" :show-borders="true" :word-wrap-enabled="true">
@@ -146,7 +146,7 @@ const lp = lastPick();
 const src = ref({ connId: null, schema: '', ...lp.src }), tgt = ref({ connId: null, schema: '', ...lp.tgt });
 const queries = ref([{ title: 'Запрос 1', sourceSql: '', targetSql: '' }]);
 const analyze = ref(true), sets = ref([]), planJob = ref(null), plans = ref(null);
-const KINDS = { fk: 'Внешний ключ без индекса', missing: 'Потерян при миграции', dup: 'Дублирующиеся', unused: 'Не используются', invalid: 'Недействительные', nopk: 'Нет первичного ключа', seq: 'Частое полное чтение', expr: 'Функциональные индексы' };
+const KINDS = { fk: 'Внешний ключ без индекса', missing: 'Потерян при миграции', dup: 'Одинаковые', covered: 'Покрываются другим', 'nopk-uniq': 'Только уникальный ключ', unused: 'Не используются', invalid: 'Недействительные', nopk: 'Нет ключа', seq: 'Частое полное чтение', expr: 'Функциональные индексы' };
 
 const planParams = () => (src.value.connId ? { sourceId: src.value.connId, sourceSchema: src.value.schema, targetId: tgt.value.connId || undefined, targetSchema: tgt.value.schema, analyze: analyze.value,
   queries: queries.value.filter(q => q.sourceSql.trim()).map(q => ({ title: q.title, sourceSql: q.sourceSql, targetSql: q.targetSql.trim() || q.sourceSql })) } : null);

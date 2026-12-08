@@ -5,6 +5,7 @@ const { connect } = require('../db');
 const { getConnection } = require('../lib/store');
 const { loadMeta } = require('../meta');
 const { adviseFromMeta } = require('./perf');
+const { auditCode, userSchemas } = require('./codeaudit');
 
 const K = x => String(x || '').toLowerCase();
 const mb = b => Math.round(Number(b || 0) / 1048576);
@@ -34,7 +35,8 @@ function objectFilter(objects) {
   return label => K(label).split(/[.\s]+/).some(part => names.has(part.replace(/^"|"$/g, '')));
 }
 
-async function runHealth(p, ctx) {
+/** Проверки одной схемы. */
+async function checkSchema(p, ctx) {
   const selected = objectFilter(p.objects);
   const conn = getConnection(p.connId);
   const db = await connect(conn);
@@ -46,7 +48,7 @@ async function runHealth(p, ctx) {
     const S = p.schema;
     const qq = t => `${db.quote(meta.schema)}.${db.quote(t)}`;
     // структура и индексы (из советов по индексам — без статистики)
-    for (const a of adviseFromMeta(meta, db, null)) if (a.kind !== 'dup') add(a.kind === 'nopk' ? 'Структура' : 'Индексы', a.level, a.table, a.text, a.sql);
+    for (const a of adviseFromMeta(meta, db, null)) if (a.kind !== 'covered') add(a.kind.startsWith('nopk') ? 'Структура' : 'Индексы', a.level, a.table, a.text, a.sql);
 
     if (db.type === 'postgres') {
       ctx.progress(0, 0, 'Обслуживание таблиц…');
@@ -134,13 +136,47 @@ async function runHealth(p, ctx) {
         else add('Структура', 'info', `${r.table}.${r.column}`, `Похоже на ссылку на ${r.refTable}, нарушений нет — можно добавить внешний ключ`, `ALTER TABLE ${qq(r.table)} ADD FOREIGN KEY (${db.quote(r.column)}) REFERENCES ${qq(r.refTable)} (${db.quote(r.refColumn)});`);
       }
     }
-    const order = { error: 0, warning: 1, info: 2 };
-    f.sort((a, b) => order[a.level] - order[b.level]);
-    const cnt = l => f.filter(x => x.level === l).length;
-    const score = Math.max(0, 100 - cnt('error') * 10 - cnt('warning') * 3 - cnt('info') * 0.5);
-    ctx.log(`Аудит: ошибок ${cnt('error')}, предупреждений ${cnt('warning')}, советов ${cnt('info')}`);
-    return { summary: { error: cnt('error'), warning: cnt('warning'), info: cnt('info'), score: Math.round(score), tables: meta.tables.length }, findings: f, connection: conn.name, schema: S };
+    return { findings: f, tables: meta.tables.length };
   } finally { await db.close(); }
+}
+
+/** Аудит одной схемы или (PostgreSQL, allSchemas) всей базы. */
+async function runHealth(p, ctx) {
+  const conn = getConnection(p.connId);
+  const selected = objectFilter(p.objects);
+  let schemas = [p.schema], code = [];
+  const db = await connect(conn);
+  try {
+    if (db.type === 'postgres') {
+      if (p.allSchemas) schemas = await userSchemas(db);
+      if (p.checkCode !== false) {
+        code = (await auditCode(db, schemas, { controllersDir: p.controllersDir, searchPath: p.searchPath, ctx }))
+          .filter(x => selected(x.object.replace(/\(.*$/, '')));
+      }
+    }
+  } finally { await db.close(); }
+
+  const found = new Map();
+  let tables = 0;
+  for (const schema of schemas) {
+    ctx.checkCancel();
+    const r = await checkSchema({ ...p, schema }, ctx);
+    tables += r.tables;
+    for (const x of r.findings) {
+      // проверки уровня базы (кэш, подключения…) повторяются в каждой схеме — берём один раз
+      const dbWide = ['База', 'Сеансы'].includes(x.group) || (x.group === 'Место' && conn.type === 'oracle');
+      const object = p.allSchemas && !dbWide ? `${schema}.${x.object}` : x.object;
+      found.set(`${x.group}|${object}|${x.text}`, { ...x, object });
+    }
+  }
+  const f = [...code, ...found.values()];
+  const order = { error: 0, warning: 1, info: 2 };
+  f.sort((a, b) => order[a.level] - order[b.level]);
+  const cnt = l => f.filter(x => x.level === l).length;
+  const score = Math.max(0, 100 - cnt('error') * 10 - cnt('warning') * 3 - cnt('info') * 0.5);
+  ctx.log(`Аудит: ошибок ${cnt('error')}, предупреждений ${cnt('warning')}, советов ${cnt('info')}`);
+  return { summary: { error: cnt('error'), warning: cnt('warning'), info: cnt('info'), score: Math.round(score), tables }, findings: f,
+    connection: conn.name, schema: p.allSchemas && schemas.length > 1 ? 'все схемы' : schemas[0] };
 }
 
 module.exports = { runHealth, implicitRefs, objectFilter };

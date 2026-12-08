@@ -148,8 +148,14 @@ function adviseFromMeta(meta, db, other) {
   const out = [];
   const qual = t => `${db.quote(meta.schema)}.${db.quote(t)}`;
   for (const t of meta.tables) {
-    const idx = [...t.indexes.map(i => ({ ...i })), ...(t.pk ? [{ name: t.pk.name || 'PK', columns: t.pk.columns, unique: true, pk: true }] : []), ...(t.uniques || []).map(u => ({ name: u.name, columns: u.columns, unique: true, constraint: true }))];
-    if (!t.pk) out.push({ kind: 'nopk', level: 'warning', table: t.name, text: 'Нет первичного ключа: репликация, сравнение данных и многие ORM работают плохо или медленно' });
+    // индекс первичного ключа и уникального ограничения есть и в t.indexes — берём один раз, как ограничение
+    const constraints = [...(t.pk ? [{ name: t.pk.name || 'PK', columns: t.pk.columns, unique: true, pk: true }] : []), ...(t.uniques || []).map(u => ({ name: u.name, columns: u.columns, unique: true, constraint: true }))];
+    const own = new Set(constraints.map(c => K(c.name)));
+    const idx = [...t.indexes.filter(i => !own.has(K(i.name))), ...constraints];
+    if (!t.pk) {
+      if (idx.some(i => i.unique)) out.push({ kind: 'nopk-uniq', level: 'info', table: t.name, text: 'Нет первичного ключа, но есть уникальный' });
+      else out.push({ kind: 'nopk', level: 'warning', table: t.name, text: 'Нет ни первичного, ни уникального ключа: возможны задвоения строк, сравнение данных и репликация работают плохо' });
+    }
     for (const fk of t.fks || []) {
       if (!idx.some(i => prefixOf(fk.columns, i.columns)))
         out.push({ kind: 'fk', level: 'warning', table: t.name, text: `Внешний ключ ${fk.name} (${fk.columns.join(', ')}) → ${fk.refTable} без индекса: удаление/изменение строк в ${fk.refTable} и соединения медленные, возможны блокировки`,
@@ -157,8 +163,13 @@ function adviseFromMeta(meta, db, other) {
     }
     const plain = idx.filter(i => !i.pk && !i.constraint && !/function|expr/i.test(i.kind || '') && !(i.columns || []).some(c => /\(/.test(c)));
     for (const a of plain) {
-      const dup = idx.find(b => b !== a && b.name !== a.name && (K(b.columns.join()) === K(a.columns.join()) ? (b.unique || b.pk || b.name < a.name) : prefixOf(a.columns, b.columns)) && !(a.unique && !b.unique));
-      if (dup) out.push({ kind: 'dup', level: 'info', table: t.name, index: a.name, text: `Индекс ${a.name} (${a.columns.join(', ')}) ${K(dup.columns.join()) === K(a.columns.join()) ? 'дублирует' : 'покрывается'} ${dup.pk ? 'первичным ключом' : dup.name} (${dup.columns.join(', ')}) — лишняя запись при каждом изменении`,
+      // из пары одинаковых лишним считается только один, уникальность при удалении не теряется
+      const equal = b => K(b.columns.join()) === K(a.columns.join()) && (b.pk || b.constraint || (b.unique !== a.unique ? b.unique : b.name < a.name));
+      const covers = b => !a.unique && b.columns.length > a.columns.length && prefixOf(a.columns, b.columns);
+      const others = idx.filter(b => b !== a && b.name !== a.name && (!a.kind || !b.kind || a.kind === b.kind));
+      const dup = others.find(equal) || others.find(covers);
+      const same = dup && K(dup.columns.join()) === K(a.columns.join());
+      if (dup) out.push({ kind: same ? 'dup' : 'covered', level: 'info', table: t.name, index: a.name, text: `Индекс ${a.name} (${a.columns.join(', ')}) ${same ? 'дублирует' : 'покрывается'} ${dup.pk ? 'первичным ключом' : dup.name} (${dup.columns.join(', ')}) — лишняя запись при каждом изменении`,
         sql: `DROP INDEX ${db.type === 'postgres' ? 'CONCURRENTLY ' : ''}${db.quote(meta.schema)}.${db.quote(a.name)};` });
     }
   }
@@ -221,7 +232,7 @@ async function runIndexAdvice(p, ctx) {
     out.sort((a, b) => order[a.level] - order[b.level] || a.table.localeCompare(b.table));
     const by = k => out.filter(x => x.kind === k).length;
     ctx.log(`Советов: ${out.length}`);
-    return { summary: { tables: meta.tables.length, advices: out.length, fkNoIndex: by('fk'), duplicates: by('dup'), unused: by('unused'), missing: by('missing'), noPk: by('nopk'), invalid: by('invalid') }, advices: out, connection: conn.name, schema: p.schema };
+    return { summary: { tables: meta.tables.length, advices: out.length, fkNoIndex: by('fk'), duplicates: by('dup'), covered: by('covered'), unused: by('unused'), missing: by('missing'), noPk: by('nopk'), noPkUnique: by('nopk-uniq'), invalid: by('invalid') }, advices: out, connection: conn.name, schema: p.schema };
   } finally { await db.close(); }
 }
 
